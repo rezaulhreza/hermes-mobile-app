@@ -9,6 +9,7 @@ a Hermes host. Read the page for your task before you change anything.
 | Anything on the Hermes host: an update, a plugin, the backend, a fault | `host/README.md` |
 | Change Hermes itself for the app (the patch) | `host/patches/LEDGER.md` |
 | Release a build | `scripts/release-ios.sh` (its header) |
+| Send a JavaScript change to the last build, over the air | `scripts/release-ota.sh` (its header) |
 
 ## Where a change goes
 

@@ -9,13 +9,25 @@
  *   HERMES_BUILD_NUMBER  the build number of this upload ("20")
  *   HERMES_APPLE_TEAM    the Apple developer team that signs the build
  *   HERMES_PUSH_MODE     "production" for a TestFlight or App Store build
+ *   HERMES_EAS_PROJECT_ID  the EAS project that serves updates over the air (none: no updates)
  */
 module.exports = ({ config }) => {
   const env = process.env
   const id = env.HERMES_BUNDLE_ID || config.ios.bundleIdentifier
 
+  // An update belongs to one native build: the version and the build number are its key.
+  const project = env.HERMES_EAS_PROJECT_ID
+  const updates = project
+    ? {
+        updates: { url: `https://u.expo.dev/${project}`, requestHeaders: { 'expo-channel-name': 'production' } },
+        runtimeVersion: { policy: 'nativeVersion' },
+        extra: { ...config.extra, eas: { projectId: project } }
+      }
+    : { updates: { enabled: false } }
+
   return {
     ...config,
+    ...updates,
     name: env.HERMES_APP_NAME || config.name,
     version: env.HERMES_APP_VERSION || config.version,
     ios: {
