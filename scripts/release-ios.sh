@@ -14,6 +14,7 @@
 #   HERMES_APPLE_TEAM     your team identifier
 #   HERMES_PUSH_MODE      production
 #   HERMES_PROFILE_NAME   the name of your App Store provisioning profile for the bundle identifier
+#   HERMES_EAS_PROJECT_ID optional: your EAS project, for updates over the air (release-ota.sh)
 #   ASC_KEY_PATH, ASC_KEY_ID, ASC_ISSUER_ID   an App Store Connect API key with the Admin role
 #
 # The script writes your values into the generated ios/ folder (not in git) for the build and
@@ -41,10 +42,13 @@ mkdir -p "$WORK"
 
 restore() {
   # The placeholder again: the development build keeps its own identifier.
-  env -u HERMES_BUNDLE_ID -u HERMES_APP_NAME -u HERMES_APP_VERSION -u HERMES_BUILD_NUMBER -u HERMES_APPLE_TEAM -u HERMES_PUSH_MODE \
+  env -u HERMES_BUNDLE_ID -u HERMES_APP_NAME -u HERMES_APP_VERSION -u HERMES_BUILD_NUMBER -u HERMES_APPLE_TEAM -u HERMES_PUSH_MODE -u HERMES_EAS_PROJECT_ID \
     npx expo prebuild -p ios --no-install > "$WORK/restore.log" 2>&1 || echo "Could not put the placeholder back: run  npx expo prebuild -p ios"
 }
 trap restore EXIT
+
+# What the native side of this build is: release-ota.sh compares with it.
+NATIVE=$(scripts/native-fingerprint.sh)
 
 echo "1/4 Writing your values into ios/"
 npx expo prebuild -p ios --no-install > "$WORK/prebuild.log" 2>&1
@@ -87,6 +91,8 @@ xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist "$WORK/Exp
   -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
   > "$WORK/export.log" 2>&1 || { grep -E "error:|Error" "$WORK/export.log" | head -20; echo "UPLOAD FAILED, log: $WORK/export.log"; exit 1; }
 grep -E "Upload succeeded|EXPORT SUCCEEDED" "$WORK/export.log" || tail -3 "$WORK/export.log"
+
+echo "$HERMES_APP_VERSION $HERMES_BUILD_NUMBER $NATIVE" > "$(dirname "$ENV_FILE")/last-release"
 
 # App Store Connect refuses a build number twice. Write the next one now, so the file is ready.
 case "$HERMES_BUILD_NUMBER" in
