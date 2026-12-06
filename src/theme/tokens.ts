@@ -26,6 +26,8 @@ export interface Palette {
   greenBg: string
   red: string
   redBg: string
+  /** The solid red of the button that ends a call, always with white on it. */
+  endFill: string
 }
 
 export const light: Palette = {
@@ -44,7 +46,8 @@ export const light: Palette = {
   green: '#1d7a50',
   greenBg: '#e3f2e9',
   red: '#b3261e',
-  redBg: '#fbe7e6'
+  redBg: '#fbe7e6',
+  endFill: '#d93a3f'
 }
 
 export const dark: Palette = {
@@ -63,7 +66,8 @@ export const dark: Palette = {
   green: '#7dd3a8',
   greenBg: '#16302a',
   red: '#ff9ea6',
-  redBg: '#3e1f24'
+  redBg: '#3e1f24',
+  endFill: '#e5484d'
 }
 
 /** A colour of the palette, part of the way to clear: for a fill or a line that must work on any ground. */
