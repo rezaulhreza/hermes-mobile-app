@@ -20,6 +20,8 @@ export interface Preferences {
   appearance: AppearanceChoice
   /** A call plays through the loudspeaker. False: the earpiece, as a phone call. */
   speaker: boolean
+  /** A call shows the words of both sides under the face. */
+  captions: boolean
   /** The Kanban boards pinned on this phone, by workspace id: they come first in the list of boards. */
   pinnedBoards: Record<string, string[]>
 }
@@ -32,7 +34,7 @@ function applyAppearance(choice: AppearanceChoice): void {
 }
 
 const STORAGE_KEY = 'hermes.preferences'
-const DEFAULTS: Preferences = { engine: 'auto', wake: false, roots: [], appearance: 'system', speaker: true, pinnedBoards: {} }
+const DEFAULTS: Preferences = { engine: 'auto', wake: false, roots: [], appearance: 'system', speaker: true, captions: true, pinnedBoards: {} }
 const ENGINES: readonly string[] = ['auto', 'deepgram', 'relay', 'gpt-live']
 
 export const $preferences = atom<Preferences>(DEFAULTS)
@@ -47,6 +49,7 @@ export async function loadPreferences(): Promise<void> {
       roots: Array.isArray(stored.roots) ? stored.roots.filter((root): root is string => typeof root === 'string') : [],
       appearance: stored.appearance === 'light' || stored.appearance === 'dark' ? stored.appearance : 'system',
       speaker: stored.speaker !== false,
+      captions: stored.captions !== false,
       pinnedBoards: pinnedBoardsOf(stored.pinnedBoards)
     })
     applyAppearance($preferences.get().appearance)
