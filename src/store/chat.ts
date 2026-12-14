@@ -26,6 +26,7 @@ import { phoneAction, type PhoneAction, phoneBlock, phoneCompletions } from '@/c
 import { HISTORY_PAGE, type HistoryPage, historyPagePath, oldestRowId, pageMessages, rowsBefore } from '@/core/history-page'
 import { EMPTY_QUEUE, enqueue, leaveQueue, pauseQueue, promoteQueued, type Queue, type QueuedMessage, removeQueued, resumeQueue, takeNext } from '@/core/queue'
 import { SESSION_SOURCE } from '@/core/sessions'
+import { withoutRefused } from '@/core/refused-params'
 import { storedToolOutput } from '@/core/tools'
 import { isSlashCommand, slashOutcome, splitSlash, type Trigger } from '@/core/composer'
 import type { Bot } from '@/core/bots'
@@ -140,6 +141,32 @@ function historyPage(storedId: string, offset: number, profile?: string): Promis
   return api ? api.request<HistoryPage>({ path: historyPagePath(storedId, offset), profile }) : Promise.reject(new Error('Not connected to a Hermes workspace.'))
 }
 
+/** The host takes `inline_images` on a resume until it refuses the key once. A newer Hermes refuses it. */
+let resumeTakesInlineImages = true
+
+/** `session.resume`, with `inline_images: false` for a host that takes the key. */
+async function resumeSession(params: Record<string, unknown>): Promise<SessionResumeResult> {
+  if (!resumeTakesInlineImages) {
+    return rpc<SessionResumeResult>('session.resume', params)
+  }
+
+  const asked = { ...params, inline_images: false }
+
+  try {
+    return await rpc<SessionResumeResult>('session.resume', asked)
+  } catch (error) {
+    const fewer = withoutRefused(asked, error, ['inline_images'])
+
+    if (!fewer) {
+      throw error
+    }
+
+    resumeTakesInlineImages = false
+
+    return rpc<SessionResumeResult>('session.resume', fewer)
+  }
+}
+
 /**
  * Open a stored conversation. Returns its live session id. A conversation of
  * a bot needs the bot's `profile`: its history is in that profile.
@@ -152,7 +179,7 @@ function historyPage(storedId: string, offset: number, profile?: string): Promis
 export async function resumeConversation(storedId: string, title = '', profile?: string): Promise<string> {
   const scope = profile ? { profile } : {}
   const [result, page] = await Promise.all([
-    rpc<SessionResumeResult>('session.resume', { session_id: storedId, source: SESSION_SOURCE, defer_history: true, inline_images: false, ...scope }),
+    resumeSession({ session_id: storedId, source: SESSION_SOURCE, defer_history: true, ...scope }),
     historyPage(storedId, 0, profile).catch(() => null)
   ])
   const rows = page?.messages
@@ -162,7 +189,7 @@ export async function resumeConversation(storedId: string, title = '', profile?:
     // This host does not defer: its answer is the whole history.
     whole = result
   } else if (!rows) {
-    whole = await rpc<SessionResumeResult>('session.resume', { session_id: storedId, source: SESSION_SOURCE, inline_images: false, ...scope })
+    whole = await resumeSession({ session_id: storedId, source: SESSION_SOURCE, ...scope })
   }
 
   const messages = whole ? (whole.messages ?? []) : pageMessages(rows ?? [])
