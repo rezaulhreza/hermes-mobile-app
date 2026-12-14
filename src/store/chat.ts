@@ -26,6 +26,7 @@ import { phoneAction, type PhoneAction, phoneBlock, phoneCompletions } from '@/c
 import { HISTORY_PAGE, type HistoryPage, historyPagePath, oldestRowId, pageMessages, rowsBefore } from '@/core/history-page'
 import { EMPTY_QUEUE, enqueue, leaveQueue, pauseQueue, promoteQueued, type Queue, type QueuedMessage, removeQueued, resumeQueue, takeNext } from '@/core/queue'
 import { SESSION_SOURCE } from '@/core/sessions'
+import { promptSurface } from '@/core/prompt-surface'
 import { withoutRefused } from '@/core/refused-params'
 import { storedToolOutput } from '@/core/tools'
 import { isSlashCommand, slashOutcome, splitSlash, type Trigger } from '@/core/composer'
@@ -318,7 +319,7 @@ export async function redirectTurn(sessionId: string, text: string): Promise<voi
   const key = showUserMessage(sessionId, text)
 
   try {
-    const result = await rpc<PromptSubmitResult>('prompt.submit', { session_id: sessionId, text: forAgent(sessionId, text), surface: 'mobile' })
+    const result = await rpc<PromptSubmitResult>('prompt.submit', { session_id: sessionId, text: forAgent(sessionId, text) })
 
     if (result?.status === 'queued' || result?.status === 'steered' || result?.status === 'redirected') {
       label(sessionId, key, result.status)
@@ -365,8 +366,7 @@ async function submitPrompt(sessionId: string, text: string, attachments: readon
     const result = await rpc<PromptSubmitResult>('prompt.submit', {
       session_id: sessionId,
       text: forAgent(sessionId, promptWithAttachments(text, attachments)),
-      surface: 'mobile',
-      ...(voiceContext ? { voice_context: voiceContext } : {}),
+      ...promptSurface(voiceContext),
       ...(busy ? { queued: true } : {})
     })
 
@@ -823,7 +823,7 @@ const leftQueues = new Map<string, Queue>()
 async function handOverQueue(sessionId: string, storedId: string | undefined, items: readonly QueuedMessage[]): Promise<void> {
   for (const [index, item] of items.entries()) {
     try {
-      await rpc<PromptSubmitResult>('prompt.submit', { session_id: sessionId, text: item.text, surface: 'mobile', queued: true, ...(item.voiceContext ? { voice_context: item.voiceContext } : {}) })
+      await rpc<PromptSubmitResult>('prompt.submit', { session_id: sessionId, text: item.text, queued: true, ...promptSurface(item.voiceContext) })
     } catch {
       if (storedId) {
         // The note for the agent is on the text already. It is taken out when the message shows.
