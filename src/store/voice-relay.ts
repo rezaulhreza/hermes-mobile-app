@@ -22,6 +22,9 @@ import { type EngineEvents, SampleJoiner, trace, type VoiceEngine } from './voic
 
 // The native level is the loudness of one frame, 0 to 1. A quiet room is under 0.03.
 const SPEECH_LEVEL = 0.07
+// A dictation starts from a tap on the microphone, so a soft first word also starts the part.
+const DICTATION_SPEECH_LEVEL = 0.035
+const DICTATION_SPEECH_DB = -45
 // Over the voice, only a clear voice near the phone counts: what is left of the speaker after echo cancellation is quieter.
 const BARGE_LEVEL = 0.22
 const START_MS = 160
@@ -185,7 +188,7 @@ export class RelayEngine implements VoiceEngine {
       // Live voice hears nothing while it writes a turn down. A dictation keeps what is said in that time.
       if (this.dictation) {
         this.preroll.push(pcm)
-        this.loudRun = level > SPEECH_LEVEL ? this.loudRun + FRAME_MS : 0
+        this.loudRun = level > (this.dictation ? DICTATION_SPEECH_LEVEL : SPEECH_LEVEL) ? this.loudRun + FRAME_MS : 0
         this.heldSpeech ||= this.loudRun >= START_MS
       }
 
@@ -201,8 +204,9 @@ export class RelayEngine implements VoiceEngine {
       }
 
       const audible = this.audible()
+      const threshold = audible ? BARGE_LEVEL : this.dictation ? DICTATION_SPEECH_LEVEL : SPEECH_LEVEL
 
-      this.loudRun = level > (audible ? BARGE_LEVEL : SPEECH_LEVEL) ? this.loudRun + FRAME_MS : 0
+      this.loudRun = level > threshold ? this.loudRun + FRAME_MS : 0
 
       if (this.heldSpeech || this.loudRun >= (audible ? BARGE_MS : START_MS)) {
         this.begin(audible)
@@ -218,7 +222,9 @@ export class RelayEngine implements VoiceEngine {
     }
 
     // The level as decibels: 0 is the loudest.
-    const step = advanceListen(this.listen, 20 * Math.log10(Math.max(level, 0.0001) / 6), FRAME_MS, this.sentenceHeard ? END_QUIET_SENTENCE_MS : END_QUIET_MS)
+    const db = 20 * Math.log10(Math.max(level, 0.0001) / 6)
+    const quietMs = this.sentenceHeard ? END_QUIET_SENTENCE_MS : END_QUIET_MS
+    const step = this.dictation ? advanceListen(this.listen, db, FRAME_MS, quietMs, DICTATION_SPEECH_DB) : advanceListen(this.listen, db, FRAME_MS, quietMs)
 
     this.listen = step.listen
 
@@ -271,7 +277,10 @@ export class RelayEngine implements VoiceEngine {
     try {
       let words = await this.finishStream()
 
-      words ??= await this.transcribe(frames)
+      // A stream that answered with no text is no answer: write the recorded frames down instead.
+      if (!words) {
+        words = await this.transcribe(frames)
+      }
 
       if (!this.active) {
         return

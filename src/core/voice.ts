@@ -81,8 +81,8 @@ const LISTEN_MAX_MS = 60_000
 export type ListenStep = { listen: Listen; done: false } | { listen: Listen; done: true; reason: 'said' | 'long' }
 
 /** One level sample later. `done` says the recording is ready to send. */
-export function advanceListen(listen: Listen, levelDb: number | undefined, stepMs: number, endQuietMs = END_QUIET_MS): ListenStep {
-  const loud = (levelDb ?? -160) > SPEECH_DB
+export function advanceListen(listen: Listen, levelDb: number | undefined, stepMs: number, endQuietMs = END_QUIET_MS, speechDb = SPEECH_DB): ListenStep {
+  const loud = (levelDb ?? -160) > speechDb
   const loudMs = listen.loudMs + (loud ? stepMs : 0)
   const next: Listen = {
     spoke: listen.spoke || loudMs >= SPEECH_MIN_MS,

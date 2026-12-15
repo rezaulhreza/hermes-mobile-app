@@ -46,6 +46,11 @@ describe('advanceListen', () => {
   it('treats a missing level as silence', () => {
     expect(advanceListen(NEW_LISTEN, undefined, 100).listen.spoke).toBe(false)
   })
+
+  it('takes a soft voice as speech with the dictation level', () => {
+    expect(advanceListen(NEW_LISTEN, -42, 100).listen.quietMs).toBe(100)
+    expect(advanceListen(NEW_LISTEN, -42, 100, 900, -45).listen.quietMs).toBe(0)
+  })
 })
 
 describe('what is on the screen', () => {

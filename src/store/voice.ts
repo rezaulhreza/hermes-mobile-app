@@ -905,13 +905,6 @@ export async function dictate(): Promise<string> {
     throw new Error('Not connected to a Hermes workspace.')
   }
 
-  const permission = await requestRecordingPermissionsAsync()
-
-  if (!permission.granted) {
-    throw new Error('Hermes has no access to the microphone. Turn it on in the Settings app.')
-  }
-
-  stopPlayback?.()
   $dictation.set('starting')
   $dictationWords.set('')
   $dictationNotice.set(null)
@@ -919,18 +912,64 @@ export async function dictate(): Promise<string> {
 
   const listeners: { remove(): void }[] = []
   let idle: ReturnType<typeof setTimeout> | null = null
+  let watchdog: ReturnType<typeof setTimeout> | null = null
+  let ears: RelayEngine | null = null
+  let framesSeen = 0
 
   try {
-    // Whether the host writes the words down live. A busy host answers late: the
-    // microphone does not wait for it, and the words then come when the user stops.
-    if (!host) {
-      await Promise.race([loadEngines().catch(() => undefined), wait(HOST_WAIT_MS)])
+    const permission = await requestRecordingPermissionsAsync()
+
+    if (!permission.granted) {
+      throw new Error('Hermes has no access to the microphone. Turn it on in the Settings app.')
     }
 
-    await audio.start({ inputRate: INPUT_SAMPLE_RATE, frameMs: FRAME_MS, duckGain: 1, speaker: true })
+    if ($dictation.get() !== 'starting') {
+      return ''
+    }
+
+    stopPlayback?.()
+
+    // The frames before the speech engine exists are kept, not lost: the microphone
+    // opens first, then the host is asked what speech engines it has.
+    const early: { pcm: Uint8Array; level: number }[] = []
+    listeners.push(
+      audio.addListener('onFrame', frame => {
+        framesSeen += 1
+        const fed = injected.shift()
+        const pcm = fed ?? pcmBytes(frame.data)
+        const level = fed ? frameLevel(fed) : frame.level
+
+        const engine = ears as RelayEngine | null
+
+        if (engine) {
+          engine.frame(pcm, level)
+        } else if (early.length < EARLY_FRAMES_MAX) {
+          early.push({ pcm, level })
+        }
+      })
+    )
+
+    // A microphone that does not open must not hold every later dictation off for ever.
+    const opened = await Promise.race([audio.start({ inputRate: INPUT_SAMPLE_RATE, frameMs: FRAME_MS, duckGain: 1, speaker: true }).then(() => true), wait(MIC_OPEN_MS).then(() => false)])
+
+    if (!opened) {
+      audio.stop()
+
+      throw new Error('The microphone did not open. Try again.')
+    }
 
     if (fedOnly) {
       audio.setMuted(true)
+    }
+
+    if ($dictation.get() !== 'starting') {
+      return ''
+    }
+
+    // Whether the host writes the words down live. A busy host answers late: the
+    // microphone is open already, and the words then come when the user stops.
+    if (!host) {
+      await Promise.race([loadEngines().catch(() => undefined), wait(HOST_WAIT_MS)])
     }
 
     if ($dictation.get() !== 'starting') {
@@ -963,7 +1002,7 @@ export async function dictate(): Promise<string> {
 
       waitForSpeech()
 
-      const ears = new RelayEngine(api, host?.liveStt ?? false, {
+      const localEars = new RelayEngine(api, host?.liveStt ?? false, {
         partial: text => $dictationWords.set(words(text)),
         hearing: () => {
           inTurn = true
@@ -999,30 +1038,36 @@ export async function dictate(): Promise<string> {
 
         if (inTurn) {
           // The part in flight ends now, with no wait for a pause.
-          ears.finishTurn()
+          localEars.finishTurn()
         } else {
           done()
         }
       }
 
-      dictationEngine = ears
-      void ears.start()
-      listeners.push(
-        audio.addListener('onFrame', frame => {
-          const fed = injected.shift()
-
-          ears.frame(fed ?? pcmBytes(frame.data), fed ? frameLevel(fed) : frame.level)
-        })
-      )
+      ears = localEars
+      dictationEngine = localEars
+      // A microphone that sends no frames at all is not a dictation: say so instead of staying silent.
+      watchdog = setTimeout(() => {
+        if (!framesSeen) {
+          reject(new Error('The microphone gave no sound. Try again.'))
+        }
+      }, NO_FRAMES_MS)
+      void localEars.start()
+      early.splice(0).forEach(item => localEars.frame(item.pcm, item.level))
     })
   } finally {
     clearTimeout(idle ?? undefined)
+    if (watchdog) {
+      clearTimeout(watchdog)
+    }
+
     dictating = false
     listeners.forEach(listener => listener.remove())
     dictationEngine?.stop()
     dictationEngine = null
     endDictation = null
     finishDictation = null
+    ears = null
     audio.stop()
     $dictationWords.set('')
     $dictation.set('off')
@@ -1034,6 +1079,12 @@ let dictationEngine: RelayEngine | null = null
 let dictating = false
 /** How long a dictation waits to learn what the host can do, before it starts with no live words. */
 const HOST_WAIT_MS = 1500
+/** The microphone must open, or the dictation fails and can be tried again. */
+const MIC_OPEN_MS = 8000
+/** Frames kept while the microphone opens and the host answers. */
+const EARLY_FRAMES_MAX = 120
+/** A dictation that gets no audio frames at all for this long fails and says why. */
+const NO_FRAMES_MS = 4000
 
 export function cancelDictation(): void {
   endDictation?.('')
