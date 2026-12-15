@@ -131,6 +131,20 @@ describe('threadLine', () => {
   it('says when a bot has no chat', () => {
     expect(threadLine(botThreads({ ...base, bots: [bot('a')], rows: [] })[0], false, now)).toBe('No chats yet')
   })
+
+  it('counts every chat the host has, not only the page on the phone', () => {
+    const [thread] = botThreads({ ...base, bots: [bot('a')], rows: [row('1', 'a'), row('2', 'a')], totals: { a: 395 } })
+
+    expect(thread.total).toBe(395)
+    expect(threadLine(thread, true, now)).toBe('395 chats')
+  })
+
+  it('keeps the count of the rows on the phone for a narrowed list', () => {
+    const [thread] = botThreads({ ...base, narrowed: true, bots: [bot('a')], rows: [row('1', 'a')], totals: { a: 395 } })
+
+    expect(thread.total).toBeUndefined()
+    expect(threadLine(thread, true, now)).toBe('1 chat')
+  })
 })
 
 describe('open bots', () => {

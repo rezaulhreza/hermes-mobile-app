@@ -44,6 +44,8 @@ import { currentApi, onGatewayEvent, rpc } from './link'
 import { $activeWorkspace } from './workspaces'
 
 export const $sessions = atom<SessionRow[]>([])
+/** The number of conversations each profile has on the host, for the current view and filters. Null until the first answer. */
+export const $sessionTotals = atom<Record<string, number> | null>(null)
 export const $sessionsLoading = atom(false)
 /** The text in the search field of the list. `/resume <words>` in a chat sets it. */
 export const $sessionQuery = atom('')
@@ -132,7 +134,11 @@ $sessionView.listen(searchMessages)
 interface SessionList {
   sessions?: SessionRow[]
   total?: number
+  profile_totals?: Record<string, number>
 }
+
+/** The most rows one request returns. */
+const SESSION_LIMIT_MAX = 500
 
 /**
  * The last message of each of these rows, in one request to the `phone-chat-list` plugin of
@@ -290,7 +296,9 @@ export async function refreshSessions(): Promise<void> {
       return
     }
 
-    const result = await api().request<SessionList>({ path: sessionListPath(view, { source, profile }) })
+    // Keep the pages the user scrolled through: a refresh that drops back to one page makes the list jump.
+    const limit = Math.min(SESSION_LIMIT_MAX, Math.max(SESSION_PAGE, $sessions.get().length))
+    const result = await api().request<SessionList>({ path: sessionListPath(view, { source, profile, limit }) })
     const page = keepLastMessages((result.sessions ?? []).map(slimSessionRow), $sessions.get())
     // The list a start of the app shows: every profile, every channel, not the archive.
     const startList = view === 'current' && !source && !profile
@@ -302,6 +310,7 @@ export async function refreshSessions(): Promise<void> {
     // The user can change the view, the source or the profile while the request runs. An answer for another one is not shown.
     if (view === $sessionView.get() && source === $sessionSource.get() && profile === $sessionProfile.get() && !$sessionProject.get()) {
       $sessions.set(rowsInView(page, view))
+      $sessionTotals.set(result.profile_totals ?? null)
       void loadLastMessages(rowsInView(page, view), startList ? { workspaceId } : undefined)
       $sessionsMore.set(page.length >= SESSION_PAGE && (result.total ?? Infinity) > page.length)
       $sessionSources.set(withSources($sessionSources.get(), page.map(row => row.source)))
@@ -336,6 +345,7 @@ export async function loadMoreSessions(): Promise<void> {
     // The offset counts the rows on screen. A refresh or another filter in the meantime makes this page wrong.
     if (view === $sessionView.get() && source === $sessionSource.get() && profile === $sessionProfile.get() && offset === $sessions.get().length) {
       $sessions.set(withSessionPage($sessions.get(), rowsInView(page, view)))
+      $sessionTotals.set(result.profile_totals ?? $sessionTotals.get())
       void loadLastMessages(rowsInView(page, view))
       $sessionsMore.set(page.length >= SESSION_PAGE && (result.total ?? Infinity) > offset + page.length)
       $sessionSources.set(withSources($sessionSources.get(), page.map(row => row.source)))
@@ -385,6 +395,7 @@ export function restoreSessions(): void {
 
 export function clearSessions(): void {
   $sessions.set([])
+  $sessionTotals.set(null)
   $sessionsError.set(null)
   $sessionsMore.set(false)
   $sessionSources.set([])

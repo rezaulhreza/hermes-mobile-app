@@ -60,11 +60,13 @@ export interface SessionPage {
   offset?: number
   /** Only the conversations of this profile (a bot). Null lists every profile. */
   profile?: string | null
+  /** How many rows to ask for. The backend caps it at 500. Default: one page. */
+  limit?: number
 }
 
-export function sessionListPath(view: SessionView, { source, offset = 0, profile }: SessionPage = {}): string {
+export function sessionListPath(view: SessionView, { source, offset = 0, profile, limit = SESSION_PAGE }: SessionPage = {}): string {
   // The list across profiles: each bot is a profile with its own store of conversations.
-  const base = `/api/profiles/sessions?limit=${SESSION_PAGE}&order=recent&archived=${view === 'archived' ? 'only' : 'exclude'}`
+  const base = `/api/profiles/sessions?limit=${limit}&order=recent&archived=${view === 'archived' ? 'only' : 'exclude'}`
 
   return [
     base,

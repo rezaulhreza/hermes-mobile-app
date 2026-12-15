@@ -46,7 +46,6 @@ export function BotThread({
   const t = useTheme()
   const progress = useSharedValue(open ? 1 : 0)
   const height = useSharedValue(0)
-  const [measured, setMeasured] = useState(false)
   // The chats stay drawn while the fold closes, then leave: a shut bot costs no rows.
   const [gone, setGone] = useState(!open)
   const [wasOpen, setWasOpen] = useState(open)
@@ -71,11 +70,9 @@ export function BotThread({
   const drawn = open || !gone
 
   const onLayout = (event: LayoutChangeEvent) => {
-    const next = event.nativeEvent.layout.height
-
-    // The first height is taken as it is. A later one ("Show more", a chat that ends) grows to its place.
-    height.value = measured ? withTiming(next, { duration: 260, easing: Easing.out(Easing.cubic) }) : next
-    setMeasured(true)
+    // A change of the rows while the bot is open takes its place at once. A timed height
+    // made the list bounce on every update that changed a row.
+    height.value = event.nativeEvent.layout.height
   }
 
   const fold = useAnimatedStyle(() => ({ height: height.value * progress.value }))

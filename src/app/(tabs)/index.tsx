@@ -43,8 +43,10 @@ import {
   $sessionQuery,
   $sessions,
   $sessionsLoading,
+  $sessionsMore,
   $sessionSource,
   $sessionSources,
+  $sessionTotals,
   $sessionView,
   $sessionWork,
   deleteSelected,
@@ -94,6 +96,8 @@ export default function Chats() {
   const query = useStore($sessionQuery)
   const [starting, setStarting] = useState(false)
   const pull = usePull(refreshSessions)
+  // The next page loads when the user reaches the end, not at the start: a short list would ask for every page at once.
+  const moved = useRef(false)
   // The select mode: a tap marks a row, and one bar deletes the marked rows.
   const selected = useStore($selectedSessions)
   const [confirming, setConfirming] = useState(false)
@@ -137,6 +141,7 @@ export default function Chats() {
   const crowded = Boolean(project)
   const hits = useStore($sessionHits)
   const live = useStore($liveSessions)
+  const totals = useStore($sessionTotals)
   const work = useStore($sessionWork)
   const read = useStore($botRead)
   const rooms = useStore($rooms)
@@ -184,8 +189,8 @@ export default function Chats() {
     const known = new Set(rows.map(row => row.id))
     const found = hits.filter(hit => !known.has(hit.id) && known.add(hit.id))
 
-    return botThreads({ rows: [...rows, ...found], bots: bots ?? [], live, work, read, narrowed, only: profile })
-  }, [sessions, query, source, hits, bots, live, work, read, narrowed, profile])
+    return botThreads({ rows: [...rows, ...found], bots: bots ?? [], live, work, read, narrowed, only: profile, totals })
+  }, [sessions, query, source, hits, bots, live, work, read, narrowed, profile, totals])
 
   const saved = workspace ? openBots[workspace.id] : undefined
   const open = useMemo(() => openThreads(saved, threads, searching), [saved, threads, searching])
@@ -378,7 +383,16 @@ export default function Chats() {
           <FoldRow index={rows.length}>
             <Pressable
               accessibilityRole="button"
-              onPress={() => setShown(current => ({ ...current, [thread.key]: rows.length + THREAD_STEP }))}
+              onPress={() => {
+                const next = rows.length + THREAD_STEP
+
+                setShown(current => ({ ...current, [thread.key]: next }))
+
+                // The rows past the first page arrive as the user opens them.
+                if (next >= thread.chats.length && $sessionsMore.get()) {
+                  void loadMoreSessions()
+                }
+              }}
               style={styles.more}
             >
               <Text style={[type.small, styles.moreText, { color: t.accent }]}>{more}</Text>
@@ -482,8 +496,14 @@ export default function Chats() {
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
           maxToRenderPerBatch={6}
-          onEndReached={() => void loadMoreSessions()}
+          onEndReached={() => moved.current && void loadMoreSessions()}
           onEndReachedThreshold={0.5}
+          onMomentumScrollBegin={() => {
+            moved.current = true
+          }}
+          onScrollBeginDrag={() => {
+            moved.current = true
+          }}
           refreshControl={<RefreshControl onRefresh={pull.onRefresh} refreshing={pull.refreshing} tintColor={t.muted} />}
           renderItem={({ item }) => (item.kind === 'bot' ? renderThread(item.thread) : renderRooms(item.rooms))}
           // A few screens of bots are drawn, not the whole list.

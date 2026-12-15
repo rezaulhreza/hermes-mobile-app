@@ -32,6 +32,8 @@ export interface BotThread {
   unread: number
   /** Its chats: the ones that work or wait first, then pinned, then the newest. Its own long chat is first of the rest. */
   chats: SessionRow[]
+  /** How many chats the host says the bot has. Absent when the count can differ from the rows on the phone. */
+  total?: number
   /** Unix seconds of its newest activity. */
   lastActive: number
 }
@@ -50,6 +52,8 @@ export interface ThreadInput {
   narrowed: boolean
   /** Show this bot only (the profile filter). */
   only?: string | null
+  /** The number of conversations each profile has on the host. Only used for an unfiltered list, where the rows on the phone are one page. */
+  totals?: Readonly<Record<string, number>> | null
 }
 
 const at = (row: SessionRow) => row.last_active ?? row.started_at ?? 0
@@ -74,7 +78,7 @@ function order(rows: SessionRow[], live: Readonly<Record<string, LiveState>>, fi
 }
 
 /** The bots of the home, each with its chats, in the order the home shows them: pinned bots first, put-away bots last, the rest by their newest activity. */
-export function botThreads({ rows, bots, live, work, read, narrowed, only }: ThreadInput): BotThread[] {
+export function botThreads({ rows, bots, live, work, read, narrowed, only, totals }: ThreadInput): BotThread[] {
   const main = bots.find(bot => bot.isDefault)?.name ?? 'default'
   const byKey = new Map<string, SessionRow[]>()
 
@@ -120,6 +124,7 @@ export function botThreads({ rows, bots, live, work, read, narrowed, only }: Thr
         mood: state === 'replying' ? 'think' : state === 'working' ? 'work' : 'idle',
         unread: chats.filter(row => row.unread).length,
         chats: order(chats, live, own?.id),
+        ...(!narrowed && totals && totals[key] !== undefined ? { total: totals[key] } : {}),
         lastActive: Math.max(bot?.lastActive ?? 0, ...chats.map(at))
       }
     ]
@@ -135,12 +140,14 @@ export function botThreads({ rows, bots, live, work, read, narrowed, only }: Thr
  * newest chat and when, so the user sees what is new without opening it.
  */
 export function threadLine(thread: BotThread, open: boolean, now = Date.now()): string {
-  if (!thread.chats.length) {
+  const count = thread.total ?? thread.chats.length
+
+  if (!count) {
     return 'No chats yet'
   }
 
-  if (open) {
-    return thread.chats.length === 1 ? '1 chat' : `${thread.chats.length} chats`
+  if (open || !thread.chats.length) {
+    return count === 1 ? '1 chat' : `${count} chats`
   }
 
   const newest = thread.chats.reduce((best, row) => (at(row) > at(best) ? row : best))

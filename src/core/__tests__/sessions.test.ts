@@ -132,6 +132,11 @@ describe('filters', () => {
     expect(sessionListPath('current')).not.toMatch(/offset|source/)
   })
 
+  it('asks for as many rows as the list already shows, so a refresh keeps the pages', () => {
+    expect(sessionListPath('current', { limit: 250 })).toContain('limit=250')
+    expect(sessionListPath('current')).toContain('limit=100')
+  })
+
   it('adds a page under the rows and shows a row that moved only once', () => {
     expect(withSessionPage(rows, [rows[2], { id: 'd' }]).map(row => row.id)).toEqual(['a', 'b', 'c', 'd'])
   })
