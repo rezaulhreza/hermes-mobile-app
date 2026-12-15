@@ -62,7 +62,8 @@ import { duration, headLines, statusWords } from '@/core/format'
 import { modelLabel } from '@/core/models'
 import { screenWork } from '@/core/screen'
 import { finalAnswerKeys, hasToolDetail } from '@/core/tools'
-import type { Delivery, TranscriptItem } from '@/core/transcript'
+import { type Delivery, type TranscriptItem } from '@/core/transcript'
+import type { FaceMood } from '@/core/face'
 import { $attachments, addAttachments, type AttachSource, clipboardHasImage, removeAttachment } from '@/store/attachments'
 import {
   $conversations,
@@ -268,6 +269,9 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
 
   const transcript = conversation?.transcript
   const running = transcript?.running ?? false
+  // The face of the bot moves while it thinks and while a command of the turn runs.
+  const toolAtWork = transcript?.items.some(item => item.kind === 'tool' && item.state === 'running') ?? false
+  const faceMood: FaceMood = running ? (toolAtWork ? 'work' : 'think') : 'idle'
   // The agent used the host's screen or a browser in this chat, or the user still holds the screen: offer the view.
   const screen = useMemo(() => screenWork(transcript?.items ?? []), [transcript?.items])
   const holdsScreen = useStore($screenHold) !== null
@@ -454,7 +458,7 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
       <View style={[styles.header, { borderBottomColor: t.line }]}>
         {embedded ? null : <IconButton icon="chevron-left" label="Back" onPress={leave} />}
         {/* The bot of the chat, the main bot included: its picture, as on the Chats home. */}
-        {headBot ? <BotAvatar bot={headBot} size={34} t={t} /> : null}
+        {headBot ? <BotAvatar bot={headBot} mood={faceMood} size={34} t={t} /> : null}
         <View style={styles.headText}>
           <Pressable
             accessibilityHint="Opens rename, pin, branch, export, archive and delete"

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ActivityIndicator, Alert, FlatList, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { defaultLook } from '@/core/avatars'
+import { botPicture, defaultLook } from '@/core/avatars'
 import { type Bot, botInitials, type BotSection, botSlug, knownSections, newSectionId } from '@/core/bots'
 import { type Capability, capabilityCount } from '@/core/capabilities'
 import type { FaceMood } from '@/core/face'
@@ -28,14 +28,15 @@ const say = (error: unknown) => Alert.alert('That did not work', faultWords(erro
 
 /** `mood` makes a drawn avatar move: see `BotFace`. A photo stays still. */
 export function BotAvatar({ bot, size, t, mood }: { bot: Bot; size: number; t: Palette; mood?: FaceMood }) {
-  const picture = useStore($botAvatars)[bot.name]
+  // A still copy of a drawn face (160 by 160) is not a photo: the drawn face moves, the copy does not.
+  const picture = botPicture(bot, useStore($botAvatars)[bot.name])
   const shape = { width: size, height: size, borderRadius: size / 2 }
 
   return picture ? (
     <Image accessibilityIgnoresInvertColors source={{ uri: picture }} style={shape} />
   ) : bot.look ? (
     // No photo: the drawn avatar of the bot, the same one the desktop app draws.
-    <BotFace look={bot.look} mood={mood} size={size} />
+    <BotFace look={bot.look} mood={mood ?? 'idle'} size={size} />
   ) : (
     <View style={[shape, styles.initials, { backgroundColor: bot.isDefault ? t.accentBg : t.soft }]}>
       {/* In a small circle the letters are small too. */}
@@ -123,7 +124,7 @@ export function BotSheet({ bot, onClose, onTalk }: { bot: Bot; onClose: () => vo
 
   // The choice of an avatar, open over this sheet.
   const [avatar, setAvatar] = useState(false)
-  const picture = useStore($botAvatars)[bot.name]
+  const picture = botPicture(bot, useStore($botAvatars)[bot.name])
 
   return (
     <SheetFrame onClose={onClose} title={bot.title}>

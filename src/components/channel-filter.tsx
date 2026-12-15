@@ -3,6 +3,7 @@ import { useStore } from '@nanostores/react'
 import { ActivityIndicator, FlatList, Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { botPicture } from '@/core/avatars'
 import { type Bot, botInitials } from '@/core/bots'
 import { folderLine, type ProjectChoice } from '@/core/projects'
 import { channel } from '@/core/sessions'
@@ -194,7 +195,7 @@ export function ProfileSheet({ visible, bots, active, onPick, onClose }: Profile
           keyExtractor={bot => bot?.name ?? 'all'}
           renderItem={({ item }) => {
             const on = (item?.name ?? null) === active
-            const picture = item ? avatars[item.name] : undefined
+            const picture = item ? botPicture(item, avatars[item.name]) : undefined
 
             return (
               <Pressable

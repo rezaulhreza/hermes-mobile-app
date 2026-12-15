@@ -1,4 +1,4 @@
-import { AVATAR_COLOURS, AVATAR_SHAPES, defaultLook, isDarkColour, lookMeta, lookOf, paint } from '../avatars'
+import { AVATAR_COLOURS, AVATAR_SHAPES, botPicture, defaultLook, isBackfilledFacePng, isDarkColour, lookMeta, lookOf, paint } from '../avatars'
 
 describe('the drawn avatar of a bot', () => {
   it('has a look from the name when nobody chose one', () => {
@@ -39,5 +39,20 @@ describe('the drawn avatar of a bot', () => {
     expect(isDarkColour('hsl(0 68% 20%)')).toBe(true)
     expect(isDarkColour('hsl(0 68% 58%)')).toBe(false)
     expect(isDarkColour('red')).toBe(false)
+  })
+
+  it('ignores the still 160 by 160 copy of a drawn face, so the face can move', () => {
+    const still = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAACg'
+    const photo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAAEA'
+    const look = defaultLook('qa')
+
+    expect(isBackfilledFacePng(still)).toBe(true)
+    expect(isBackfilledFacePng(photo)).toBe(false)
+    expect(isBackfilledFacePng('data:image/jpeg;base64,/9j/4AAQ')).toBe(false)
+    expect(isBackfilledFacePng(null)).toBe(false)
+    expect(botPicture({ look }, still)).toBe('')
+    expect(botPicture({ look }, photo)).toBe(photo)
+    // A shape the phone cannot draw has no moving face: its picture stays.
+    expect(botPicture({ look: null }, still)).toBe(still)
   })
 })

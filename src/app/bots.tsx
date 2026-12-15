@@ -15,6 +15,7 @@ import { Button, Field, IconButton, Notice } from '@/components/ui'
 import { messageWords } from '@/core/attachments'
 import { defaultLook, type Look } from '@/core/avatars'
 import { type Bot, botGroups, botMark, type BotMark, botNameProblem, botSlug, type BotSection, filterBots, knownSections, type Room } from '@/core/bots'
+import type { FaceMood } from '@/core/face'
 import { previewLine, relativeTime } from '@/core/format'
 import { $botRead, $bots, $defaultBot, $filing, $rooms, createBot, pickBotPicture, setBotLook, setBotPicture, loadBots, makeSection, removeSection, renameSection, setRoomSection } from '@/store/bots'
 import { openBotChat } from '@/store/chat'
@@ -255,6 +256,7 @@ export default function Bots() {
             const item = row.bot
             const mark = botMark(item, live, read)
             const state = mark.live === 'working' ? 'Working' : mark.live ? 'Needs you' : mark.unread ? 'Unread' : ''
+            const mood: FaceMood = mark.live ? 'think' : item.working ? 'work' : 'idle'
 
             return (
               <View style={card}>
@@ -267,7 +269,7 @@ export default function Bots() {
                   style={rowStyle}
                 >
                   <View>
-                    <Avatar bot={item} size={40} t={t} />
+                    <Avatar bot={item} mood={mood} size={40} t={t} />
                     {/* On the picture, so the rows keep one left edge. The ring is the colour of the row. */}
                     {mark.unread ? <View style={[styles.unread, { backgroundColor: t.accent, borderColor: t.paper }]} /> : null}
                   </View>
@@ -356,7 +358,7 @@ function BotCard({ bot, mark, isDefault, busy, onOpen, onHold }: { bot: Bot; mar
     >
       <View style={styles.cardTop}>
         <View>
-          <Avatar bot={bot} size={44} t={t} />
+          <Avatar bot={bot} mood={mark.live ? 'think' : bot.working ? 'work' : 'idle'} size={44} t={t} />
           {mark.unread ? <View style={[styles.unread, { backgroundColor: t.accent, borderColor: t.paper }]} /> : null}
         </View>
         {busy ? <ActivityIndicator color={t.muted} /> : <BotState lastActive={bot.lastActive} mark={mark} />}

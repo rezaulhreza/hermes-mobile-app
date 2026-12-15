@@ -98,3 +98,63 @@ export function isDarkColour(color: string): boolean {
 
   return 0.2126 * ((value >> 16) & 255) + 0.7152 * ((value >> 8) & 255) + 0.0722 * (value & 255) < 110
 }
+
+const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+
+/** The first bytes of a base64 text. Null when a letter is not base64. */
+function headBytes(base64: string, count: number): number[] | null {
+  const bytes: number[] = []
+  let buffer = 0
+  let bits = 0
+
+  for (const letter of base64) {
+    const value = BASE64.indexOf(letter)
+
+    if (value < 0) {
+      return null
+    }
+
+    buffer = (buffer << 6) | value
+    bits += 6
+
+    if (bits >= 8) {
+      bits -= 8
+      bytes.push((buffer >> bits) & 0xff)
+      buffer &= (1 << bits) - 1
+
+      if (bytes.length === count) {
+        return bytes
+      }
+    }
+  }
+
+  return bytes.length === count ? bytes : null
+}
+
+/**
+ * True for the 160 by 160 PNG that the desktop app writes as a still copy of
+ * a drawn face. A drawn face renders itself and moves; this copy must not hide it.
+ */
+export function isBackfilledFacePng(dataUrl: string | null | undefined): boolean {
+  const prefix = 'data:image/png;base64,'
+
+  if (!dataUrl || !dataUrl.startsWith(prefix)) {
+    return false
+  }
+
+  const bytes = headBytes(dataUrl.slice(prefix.length, prefix.length + 32), 24)
+
+  if (!bytes || bytes[0] !== 137 || bytes[1] !== 80 || bytes[2] !== 78 || bytes[3] !== 71) {
+    return false
+  }
+
+  const width = ((bytes[16]! << 24) | (bytes[17]! << 16) | (bytes[18]! << 8) | bytes[19]!) >>> 0
+  const height = ((bytes[20]! << 24) | (bytes[21]! << 16) | (bytes[22]! << 8) | bytes[23]!) >>> 0
+
+  return width === 160 && height === 160
+}
+
+/** The picture of a bot that is a real photo. The still copy of a drawn face is not one. */
+export function botPicture(bot: { look: Look | null }, picture: string | null | undefined): string {
+  return picture && !(bot.look && isBackfilledFacePng(picture)) ? picture : ''
+}
