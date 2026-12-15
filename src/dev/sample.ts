@@ -1,0 +1,125 @@
+/**
+ * Sample data for a development build with no host: a workspace that only
+ * lives in memory, and bots, chats, requests and schedules to fill the
+ * screens. `scripts/drive.mjs 'h.sample()'` loads it, so a screen can be
+ * checked in the Simulator without signing in. Not in a release bundle.
+ */
+
+import type { Bot } from '@/core/bots'
+import type { Schedule } from '@/core/cron'
+import type { AgentRequest } from '@/core/requests'
+import type { SessionRow } from '@/core/sessions'
+import { $bots, $rooms } from '@/store/bots'
+import { $schedules } from '@/store/cron'
+import { $requests } from '@/store/requests'
+import { $liveSessions, $sessions, $sessionWork } from '@/store/sessions'
+import { $workspaces } from '@/store/workspaces'
+
+const bot = (name: string, title: string, more: Partial<Bot>): Bot => ({
+  name,
+  title,
+  description: '',
+  model: '',
+  isDefault: name === 'default',
+  look: null,
+  chatId: null,
+  chatRoot: null,
+  chatCount: 0,
+  preview: '',
+  lastActive: 0,
+  working: false,
+  skillCount: 0,
+  hasAvatar: false,
+  section: null,
+  pinned: false,
+  hidden: false,
+  groups: [],
+  formerNames: [],
+  ...more
+})
+
+function schedule(id: string, name: string, profile: string, when: string, more: Partial<Schedule>): Schedule {
+  return {
+    id,
+    name,
+    prompt: name,
+    when,
+    state: 'scheduled',
+    nextRunAt: null,
+    lastRunAt: null,
+    failed: false,
+    lastError: '',
+    deliver: profile === 'default' ? 'local' : `bot-chat:${profile}`,
+    profile,
+    scriptOnly: false,
+    home: '',
+    running: false,
+    cancelled: null,
+    catchUp: null,
+    ...more
+  }
+}
+
+export async function loadSample(): Promise<string> {
+  $workspaces.set({
+    activeId: 'sample',
+    workspaces: [{ id: 'sample', kind: 'other', label: 'Sample host', baseUrl: 'https://h.example', username: 'me', password: '', headers: {} }]
+  })
+  // The switch of workspace empties every list first.
+  await new Promise(resolve => setTimeout(resolve, 400))
+
+  const now = Date.now()
+  const s = now / 1000
+  const ago = (minutes: number) => s - minutes * 60
+  const today = (hour: number, minute = 0) => new Date(new Date(now).setHours(hour, minute, 0, 0)).getTime()
+
+  $bots.set([
+    bot('default', 'Hermes', { look: { shape: 'squircle', color: '#8b5cf6' }, lastActive: ago(2), chatId: 'own-default', preview: 'Three meetings today. One clash at 14:00.', working: true }),
+    bot('ops', 'Ops', { look: { shape: 'hexagon', color: 'hsl(150 68% 58%)' }, lastActive: ago(6) }),
+    bot('researcher', 'Researcher', { look: { shape: 'cloud', color: 'hsl(210 68% 58%)' }, lastActive: ago(20) }),
+    bot('writer', 'Writer', { look: { shape: 'drop', color: 'hsl(30 68% 58%)' }, lastActive: ago(60 * 24 * 3) })
+  ])
+
+  const row = (id: string, title: string, profile: string | null, minutes: number, preview: string, more: Partial<SessionRow> = {}): SessionRow => ({
+    id,
+    title,
+    profile,
+    is_default_profile: profile === null,
+    last_active: ago(minutes),
+    preview,
+    ...more
+  })
+
+  $sessions.set([
+    row('brief', 'Morning brief', null, 2, 'Three meetings today. One clash at 14:00.', { unread: true }),
+    row('lisbon', 'Flight to Lisbon', null, 60, 'Window seat held. Pay before 18:00.'),
+    row('tax', 'Tax return documents', null, 60 * 30, 'I found 11 of the 12 receipts.'),
+    row('deploy', 'Deploy to production', 'ops', 6, 'Waiting for your approval to run migrate.', { unread: true }),
+    row('backup', 'Nightly backup', 'ops', 60 * 40, 'Backup finished. 2.1 GB, no errors.'),
+    row('ev', 'Home EV charger options', 'researcher', 20, 'Shortlist of three, with install costs.', { unread: true }),
+    row('db', 'Postgres or SQLite', 'researcher', 60 * 22, 'Postgres, for the reasons below.'),
+    ...Array.from({ length: 4 }, (_, index) => row(`r${index}`, `Reading list ${index + 1}`, 'researcher', 60 * 48 + index * 60, 'Five papers, summed up.')),
+    row('launch', 'Launch post', 'writer', 60 * 24 * 3, 'Draft two is shorter, as you asked.'),
+    row('news', 'December newsletter', 'writer', 60 * 24 * 4, 'Ready for review.')
+  ])
+  $liveSessions.set({ brief: 'working', deploy: 'waiting', ev: 'working' })
+  $sessionWork.set({ lisbon: { subagents: 0, background: 1 } })
+  $rooms.set([])
+
+  $requests.set([
+    { id: 'approve', sessionId: 'deploy', kind: 'approval', command: 'php artisan migrate --force', description: 'Run the database migration on production', choices: ['once', 'session', 'always', 'deny'], smartDenied: false },
+    { id: 'budget', sessionId: 'ev', kind: 'clarify', questions: [{ qid: 'q', question: 'Which budget for the home charger?', choices: ['Under £800', 'Under £1,200'], multiSelect: false }] }
+  ] as AgentRequest[])
+
+  $schedules.set([
+    schedule('price', 'Price watch: Lisbon flights', 'researcher', 'every 180m', { failed: true, lastError: 'The site refused the request.', lastRunAt: today(10), nextRunAt: today(16) }),
+    schedule('sync', 'Calendar sync', 'default', 'every 30m', { running: true, lastRunAt: now - 60_000, nextRunAt: now + 29 * 60_000 }),
+    schedule('brief', 'Morning brief', 'default', '0 7 * * *', { lastRunAt: today(7), nextRunAt: today(7) + 86_400_000 }),
+    schedule('inbox', 'Inbox triage', 'default', '0 9 * * 1-5', { lastRunAt: today(9), nextRunAt: today(9) + 86_400_000 }),
+    schedule('spend', 'Daily spend summary', 'default', '0 18 * * *', { deliver: 'telegram', nextRunAt: today(18) }),
+    schedule('backup', 'Nightly backup', 'ops', '0 2 * * *', { lastRunAt: today(2), nextRunAt: today(2) + 86_400_000 }),
+    schedule('draft', 'Newsletter first draft', 'writer', '0 8 * * 1', { state: 'paused' })
+  ])
+
+  return 'sample loaded'
+}

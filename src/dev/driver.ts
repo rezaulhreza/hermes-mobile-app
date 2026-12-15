@@ -29,6 +29,8 @@ import { $wake, setWake } from '@/store/wake'
 import { $work } from '@/store/work'
 import { $pane, $wideOverride } from '@/store/pane'
 
+import { loadSample } from './sample'
+
 const PORT = 8099
 const REDIAL_MS = 1500
 const IDLE_MS = 4000
@@ -140,6 +142,8 @@ observeRequests((name, ms, bytes) => void requestTimes.push(`${Math.round(ms)} m
 
 const helpers = {
   router,
+  /** Fill the screens with sample data, with no host: see `sample.ts`. */
+  sample: loadSample,
   /** The requests since the last call, then an empty list. */
   times: () => requestTimes.splice(0),
   /** Run `action`, then count the milliseconds until a text with `sees` is on screen. */
