@@ -9,6 +9,7 @@ import {
   isStaleFence,
   keepLastMessages,
   liveStates,
+  mergeProfileTotals,
   mutationFence,
   mutationRequestId,
   sameLiveStates,
@@ -288,6 +289,13 @@ describe('session edit fence', () => {
 
   it('makes a new request id each time', () => {
     expect(mutationRequestId()).not.toBe(mutationRequestId())
+  })
+
+  it('keeps a known profile total when a host answer names only some profiles', () => {
+    expect(mergeProfileTotals({ default: 396, ops: 7 }, { ops: 8, researcher: 4 })).toEqual({ default: 396, ops: 8, researcher: 4 })
+    expect(mergeProfileTotals({ default: 396 }, undefined)).toEqual({ default: 396 })
+    expect(mergeProfileTotals(null, { default: 396 })).toEqual({ default: 396 })
+    expect(mergeProfileTotals(null, null)).toBeNull()
   })
 })
 

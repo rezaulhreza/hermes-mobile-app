@@ -107,7 +107,22 @@ export function withSources(known: readonly string[], found: readonly (string | 
 }
 
 /**
- * The rows that belong in a view. The backend's `archived=only` list also
+ * The new host totals on top of the known ones. An answer that names some profiles
+ * keeps the last count for the others: one missing profile must not make its header
+ * fall back to the rows loaded on the phone.
+ */
+export function mergeProfileTotals(
+  known: Readonly<Record<string, number>> | null,
+  fresh: Readonly<Record<string, number>> | null | undefined
+): Record<string, number> | null {
+  if (!fresh) {
+    return known ? (known as Record<string, number>) : null
+  }
+
+  return { ...(known ?? {}), ...fresh }
+}
+
+/** The rows that belong in a view. The backend's `archived=only` list also
  * returns a pinned conversation that is not archived (seen 2026-10-09), so the
  * flag on the row decides.
  */

@@ -14,6 +14,7 @@ import {
   isStaleFence,
   type LiveState,
   liveStates,
+  mergeProfileTotals,
   type MutationFence,
   mutationFence,
   mutationRequestId,
@@ -267,6 +268,8 @@ export async function markSessionRead(id: string, profile?: string): Promise<voi
   }
 }
 
+let refreshSeq = 0
+
 export async function refreshSessions(): Promise<void> {
   void refreshLiveSessions()
 
@@ -275,6 +278,7 @@ export async function refreshSessions(): Promise<void> {
   const profile = $sessionProfile.get()
   const workspaceId = $activeWorkspace.get()?.id
   const project = $sessionProject.get()
+  const seq = ++refreshSeq
 
   $sessionsLoading.set(true)
 
@@ -308,11 +312,18 @@ export async function refreshSessions(): Promise<void> {
     }
 
     // The user can change the view, the source or the profile while the request runs. An answer for another one is not shown.
-    if (view === $sessionView.get() && source === $sessionSource.get() && profile === $sessionProfile.get() && !$sessionProject.get()) {
+    // A later refresh already outranks this answer: an older count must not replace a newer one.
+    if (seq === refreshSeq && view === $sessionView.get() && source === $sessionSource.get() && profile === $sessionProfile.get() && !$sessionProject.get()) {
       $sessions.set(rowsInView(page, view))
-      // A host without per-profile totals keeps the count it gave before: a fallback to the page rows makes the count jump.
-      if (result.profile_totals) {
-        $sessionTotals.set(result.profile_totals)
+      // Only the unfiltered list has the totals the home shows, and a partial answer
+      // keeps the counts it had for the profiles it does not name.
+      if (startList && result.profile_totals) {
+        const totals = mergeProfileTotals($sessionTotals.get(), result.profile_totals)
+
+        if (totals) {
+          $sessionTotals.set(totals)
+          writeCached('sessionTotals', totals, workspaceId)
+        }
       }
       void loadLastMessages(rowsInView(page, view), startList ? { workspaceId } : undefined)
       $sessionsMore.set(page.length >= SESSION_PAGE && (result.total ?? Infinity) > page.length)
@@ -348,8 +359,12 @@ export async function loadMoreSessions(): Promise<void> {
     // The offset counts the rows on screen. A refresh or another filter in the meantime makes this page wrong.
     if (view === $sessionView.get() && source === $sessionSource.get() && profile === $sessionProfile.get() && offset === $sessions.get().length) {
       $sessions.set(withSessionPage($sessions.get(), rowsInView(page, view)))
-      if (result.profile_totals) {
-        $sessionTotals.set(result.profile_totals)
+      if (view === 'current' && !source && !profile && result.profile_totals) {
+        const totals = mergeProfileTotals($sessionTotals.get(), result.profile_totals)
+
+        if (totals) {
+          $sessionTotals.set(totals)
+        }
       }
       void loadLastMessages(rowsInView(page, view))
       $sessionsMore.set(page.length >= SESSION_PAGE && (result.total ?? Infinity) > offset + page.length)
@@ -391,10 +406,15 @@ export function showSessionProfile(profile: string | null): void {
 /** Show the list of the last run until the host answers. */
 export function restoreSessions(): void {
   const rows = readCached<SessionRow[]>('sessions')
+  const totals = readCached<Record<string, number>>('sessionTotals')
 
   if (rows?.length && !$sessions.get().length) {
     $sessions.set(rows)
     $sessionSources.set(withSources($sessionSources.get(), rows.map(row => row.source)))
+  }
+
+  if (totals && !$sessionTotals.get()) {
+    $sessionTotals.set(totals)
   }
 }
 
