@@ -24,6 +24,8 @@ export interface Preferences {
   captions: boolean
   /** The Kanban boards pinned on this phone, by workspace id: they come first in the list of boards. */
   pinnedBoards: Record<string, string[]>
+  /** The bots open on the Chats home, by workspace id. A workspace with nothing saved opens its first bot. */
+  openBots: Record<string, string[]>
 }
 
 export type AppearanceChoice = 'system' | 'light' | 'dark'
@@ -34,7 +36,7 @@ function applyAppearance(choice: AppearanceChoice): void {
 }
 
 const STORAGE_KEY = 'hermes.preferences'
-const DEFAULTS: Preferences = { engine: 'auto', wake: false, roots: [], appearance: 'system', speaker: true, captions: true, pinnedBoards: {} }
+const DEFAULTS: Preferences = { engine: 'auto', wake: false, roots: [], appearance: 'system', speaker: true, captions: true, pinnedBoards: {}, openBots: {} }
 const ENGINES: readonly string[] = ['auto', 'deepgram', 'relay', 'gpt-live']
 
 export const $preferences = atom<Preferences>(DEFAULTS)
@@ -50,7 +52,8 @@ export async function loadPreferences(): Promise<void> {
       appearance: stored.appearance === 'light' || stored.appearance === 'dark' ? stored.appearance : 'system',
       speaker: stored.speaker !== false,
       captions: stored.captions !== false,
-      pinnedBoards: pinnedBoardsOf(stored.pinnedBoards)
+      pinnedBoards: listsOf(stored.pinnedBoards),
+      openBots: listsOf(stored.openBots)
     })
     applyAppearance($preferences.get().appearance)
   } catch {
@@ -58,13 +61,14 @@ export async function loadPreferences(): Promise<void> {
   }
 }
 
-function pinnedBoardsOf(value: unknown): Record<string, string[]> {
+/** A saved map of lists of names, by workspace id. */
+function listsOf(value: unknown): Record<string, string[]> {
   if (!value || typeof value !== 'object') {
     return {}
   }
 
   return Object.fromEntries(
-    Object.entries(value as Record<string, unknown>).map(([workspace, slugs]) => [workspace, Array.isArray(slugs) ? slugs.filter((slug): slug is string => typeof slug === 'string') : []])
+    Object.entries(value as Record<string, unknown>).map(([workspace, names]) => [workspace, Array.isArray(names) ? names.filter((name): name is string => typeof name === 'string') : []])
   )
 }
 
