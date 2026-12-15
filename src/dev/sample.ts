@@ -10,7 +10,7 @@ import type { Schedule } from '@/core/cron'
 import type { AgentRequest } from '@/core/requests'
 import type { SessionRow } from '@/core/sessions'
 import { $bots, $rooms } from '@/store/bots'
-import { $schedules } from '@/store/cron'
+import { $routineRuns, $schedules } from '@/store/cron'
 import { $requests } from '@/store/requests'
 import { $liveSessions, $sessions, $sessionWork } from '@/store/sessions'
 import { $workspaces } from '@/store/workspaces'
@@ -120,6 +120,27 @@ export async function loadSample(): Promise<string> {
     schedule('backup', 'Nightly backup', 'ops', '0 2 * * *', { lastRunAt: today(2), nextRunAt: today(2) + 86_400_000 }),
     schedule('draft', 'Newsletter first draft', 'writer', '0 8 * * 1', { state: 'paused' })
   ])
+
+  // The runs of two routines, as the host lists them: newest first, one in flight.
+  const run = (id: string, title: string, minutesAgo: number, minutes: number, result: 'done' | 'failed' | 'stopped' | 'ended' | 'running') => ({
+    id,
+    title,
+    hasChat: !id.startsWith('cron_output:'),
+    at: now - minutesAgo * 60_000,
+    endedAt: result === 'running' ? null : now - (minutesAgo - minutes) * 60_000,
+    result
+  })
+
+  $routineRuns.set({
+    'researcher:price': [
+      run('price-4', 'The site refused the request.', 220, 1, 'failed'),
+      run('price-3', 'Lisbon from £142 return, down £18 since this morning.', 400, 3, 'done'),
+      run('price-2', 'No change in price.', 580, 2, 'done'),
+      run('cron_output:price:2026-12-14_01-00-00', 'Stopped by you.', 760, 1, 'stopped'),
+      run('price-1', 'First run: the cheapest fare is £160.', 1600, 4, 'ended')
+    ],
+    'default:sync': [run('sync-9', 'Reading your calendars', 1, 0, 'running'), run('sync-8', 'Two new events, no clash.', 31, 1, 'done'), run('sync-7', 'No change.', 61, 1, 'done')]
+  })
 
   return 'sample loaded'
 }
