@@ -370,12 +370,17 @@ async function submitPrompt(sessionId: string, text: string, attachments: readon
   const key = showUserMessage(sessionId, text, attachments.map(sentAttachment))
 
   try {
-    const result = await rpc<PromptSubmitResult>('prompt.submit', {
+    const result = await rpc<PromptSubmitResult & { execution_generation?: number }>('prompt.submit', {
       session_id: sessionId,
       text: forAgent(sessionId, promptWithAttachments(text, attachments)),
       ...promptSurface(voiceContext),
       ...(busy ? { queued: true } : {})
     })
+
+    // The receipt names the turn this prompt started. Keep that generation, so a steer can name it.
+    if (typeof result?.execution_generation === 'number') {
+      patch(sessionId, c => ({ ...c, generation: result.execution_generation as number }))
+    }
 
     if (result?.status === 'queued' || result?.status === 'steered' || result?.status === 'redirected') {
       label(sessionId, key, result.status)
@@ -385,6 +390,35 @@ async function submitPrompt(sessionId: string, text: string, attachments: readon
   }
 }
 
+/** The live execution generation from the host, for a steer that named a stale turn. */
+async function freshGeneration(sessionId: string, conversation: Conversation | undefined): Promise<number | undefined> {
+  const storedId = conversation?.storedId
+
+  if (!storedId) {
+    return undefined
+  }
+
+  try {
+    const opened = (await resumeSession({
+      session_id: storedId,
+      source: SESSION_SOURCE,
+      defer_history: true,
+      ...(conversation?.profile ? { profile: conversation.profile } : {})
+    })) as SessionResumeResult & { execution_generation?: number }
+    const generation = opened.execution_generation
+
+    if (typeof generation === 'number') {
+      patch(sessionId, c => ({ ...c, generation }))
+
+      return generation
+    }
+  } catch {
+    // The host could not say; the queue still works.
+  }
+
+  return undefined
+}
+
 /**
  * Give the running turn a message without starting a new turn: the model reads
  * it after its current action. The backend refuses when no turn runs (or the
@@ -392,20 +426,39 @@ async function submitPrompt(sessionId: string, text: string, attachments: readon
  */
 async function steerTurn(sessionId: string, text: string): Promise<void> {
   let accepted = false
+  const conversation = $conversations.get()[sessionId]
 
   try {
-    const generation = $conversations.get()[sessionId]?.generation
-    const result = await rpc<SessionCorrectionResult & { execution_generation?: number }>('session.steer', {
-      session_id: sessionId,
-      text: forAgent(sessionId, text),
-      ...(typeof generation === 'number' ? { execution_generation: generation } : {})
-    })
+    const request = async (generation?: number) => {
+      const result = await rpc<SessionCorrectionResult & { execution_generation?: number }>('session.steer', {
+        session_id: sessionId,
+        text: forAgent(sessionId, text),
+        ...(typeof generation === 'number' ? { execution_generation: generation } : {})
+      })
+
+      if (typeof result?.execution_generation === 'number') {
+        patch(sessionId, c => ({ ...c, generation: result.execution_generation as number }))
+      }
+
+      return result
+    }
+
+    let result: SessionCorrectionResult | undefined
+
+    try {
+      result = await request(conversation?.generation)
+    } catch (error) {
+      // A stale or missing generation refuses the steer. Ask the host for the live one and try once more.
+      if ((error as { code?: number }).code === 4001) {
+        const generation = await freshGeneration(sessionId, conversation)
+
+        if (typeof generation === 'number') {
+          result = await request(generation)
+        }
+      }
+    }
 
     accepted = result?.status === 'queued'
-
-    if (typeof result?.execution_generation === 'number') {
-      patch(sessionId, c => ({ ...c, generation: result.execution_generation }))
-    }
   } catch {
     // An agent that cannot steer answers with an error. The queue still works.
   }
