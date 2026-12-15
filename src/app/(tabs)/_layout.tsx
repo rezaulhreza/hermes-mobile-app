@@ -17,6 +17,7 @@ type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>
 
 const TABS: Record<string, { label: string; icon: IconName }> = {
   index: { label: 'Chats', icon: 'message-circle' },
+  routines: { label: 'Routines', icon: 'clock' },
   bots: { label: 'Bots', icon: 'users' },
   activity: { label: 'Activity', icon: 'activity' },
   workspace: { label: 'Workspace', icon: 'folder' },

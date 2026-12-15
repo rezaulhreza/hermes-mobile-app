@@ -202,7 +202,7 @@ const CHANNELS: Record<string, { label: string; icon: ChannelIcon }> = {
   tui: { label: 'Terminal app', icon: 'terminal' },
   telegram: { label: 'Telegram', icon: 'send' },
   api_server: { label: 'API', icon: 'code' },
-  cron: { label: 'Schedules', icon: 'clock' },
+  cron: { label: 'Routines', icon: 'clock' },
   kanban: { label: 'Kanban', icon: 'columns' },
   oneshot: { label: 'One-shot runs', icon: 'zap' },
   slack: { label: 'Slack', icon: 'slack' },

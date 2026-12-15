@@ -121,7 +121,7 @@ export default function Bots() {
         </View>
         {roomsWritable ? <IconButton icon="users" label="New group chat" onPress={() => setGrouping(true)} /> : null}
         <IconButton icon="columns" label="Board" onPress={() => router.push('/kanban')} />
-        <IconButton icon="clock" label="Schedules" onPress={() => router.push('/cron')} />
+        <IconButton icon="clock" label="Routines" onPress={() => router.push('/routines')} />
         <IconButton disabled={!bots} filled icon="plus" label="Add a bot" onPress={() => setAdding(true)} />
       </View>
 

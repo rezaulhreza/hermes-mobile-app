@@ -2,21 +2,15 @@ import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
 import { router } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
-import { ActivityIndicator, Alert, FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { BotAvatar } from '@/components/bot-sheet'
-import { type Choice, ChoiceRow, ChoiceSheet } from '@/components/choice'
-import { Markdown } from '@/components/markdown'
-import { Button, Field, IconButton, Notice } from '@/components/ui'
-import { WhenPicker } from '@/components/when-picker'
 import { type Blueprint, blueprintDefaults, blueprintMissing, CATCH_UP_CHOICES, type CatchUpChoice, catchUpChoice, catchUpValue, deliveryLabel, type Schedule, scheduleLine, type ScheduleRun } from '@/core/cron'
 import { faultWords, relativeTime } from '@/core/format'
 import { parseWhen, type When, whenProblem, whenText } from '@/core/when'
 import { $bots } from '@/store/bots'
 import {
   $deliveryTargets,
-  $schedules,
   createFromBlueprint,
   createSchedule,
   deleteSchedule,
@@ -24,20 +18,29 @@ import {
   loadDeliveryTargets,
   loadRuns,
   loadRunText,
-  loadSchedules,
   pauseSchedule,
   runSchedule,
   stopScheduleRun,
   updateSchedule
 } from '@/store/cron'
-import { $linkState } from '@/store/link'
-import { type Palette, radius, space, TOUCH, type } from '@/theme/tokens'
+import { type Palette, radius, space, type } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
+
+import { BotAvatar } from './bot-sheet'
+import { type Choice, ChoiceRow, ChoiceSheet } from './choice'
+import { Markdown } from './markdown'
+import { Button, Field, IconButton } from './ui'
+import { WhenPicker } from './when-picker'
+
+/**
+ * The sheets of a schedule (a routine): one to see and change it, one to make
+ * a new one, one for a template of the host.
+ */
 
 const say = (error: unknown) => Alert.alert('That did not work', faultWords(error))
 
 /** The places a result can go, as choices with the names of the bots. */
-function useDelivery(): { choices: Choice[]; label: (id: string) => string } {
+export function useDelivery(): { choices: Choice[]; label: (id: string) => string } {
   const targets = useStore($deliveryTargets)
   const bots = useStore($bots)
   const titles = useMemo(() => new Map((bots ?? []).map(bot => [bot.name, bot.title])), [bots])
@@ -57,96 +60,9 @@ function useDelivery(): { choices: Choice[]; label: (id: string) => string } {
   )
 }
 
-function colour(schedule: Schedule, t: Palette): string {
+/** The colour of the state of a schedule: red when it failed, green when it will run. */
+export function scheduleColour(schedule: Schedule, t: Palette): string {
   return schedule.failed && schedule.state !== 'completed' ? t.red : schedule.state === 'scheduled' ? t.green : t.muted
-}
-
-/** Work the agent does at a time, with nobody there. A failing one is first. */
-export default function Cron() {
-  const t = useTheme()
-  const schedules = useStore($schedules)
-  const linkState = useStore($linkState)
-  const [failure, setFailure] = useState<string | null>(null)
-  const [refreshing, setRefreshing] = useState(false)
-  const [openId, setOpenId] = useState<string | null>(null)
-  const [adding, setAdding] = useState(false)
-  const [now, setNow] = useState(() => Date.now())
-  const open = schedules?.find(schedule => schedule.id === openId)
-
-  const load = () => loadSchedules().then(() => setFailure(null), error => setFailure(error instanceof Error ? error.message : String(error)))
-
-  useEffect(() => {
-    if (linkState === 'open') {
-      void load()
-    }
-  }, [linkState])
-
-  // "Next in 5 min" must stay true while the screen is open.
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000)
-
-    return () => clearInterval(timer)
-  }, [])
-
-  return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.fill, { backgroundColor: t.bg }]}>
-      <View style={[styles.header, { borderBottomColor: t.line }]}>
-        <IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />
-        <Text style={[type.heading, styles.fill, { color: t.ink }]}>Schedules</Text>
-        <IconButton disabled={!schedules} filled icon="plus" label="Add a schedule" onPress={() => setAdding(true)} />
-      </View>
-
-      {!schedules ? (
-        failure ? (
-          <Notice action={<Button label="Try again" onPress={() => void load()} />} detail={failure} icon="alert-triangle" title="Could not read the schedules" />
-        ) : (
-          <View style={styles.center}>
-            <ActivityIndicator color={t.muted} />
-          </View>
-        )
-      ) : (
-        <FlatList
-          contentContainerStyle={styles.content}
-          data={schedules}
-          keyExtractor={schedule => `${schedule.profile}:${schedule.id}`}
-          ListEmptyComponent={<Notice action={<Button icon="plus" label="Add a schedule" onPress={() => setAdding(true)} tone="primary" />} detail="Tell your agent to do something every morning, every hour, or once at a time." icon="clock" title="No schedules yet" />}
-          refreshControl={
-            <RefreshControl
-              onRefresh={() => {
-                setRefreshing(true)
-                void load().finally(() => setRefreshing(false))
-              }}
-              refreshing={refreshing}
-              tintColor={t.muted}
-            />
-          }
-          renderItem={({ item }) => (
-            <Pressable
-              accessibilityLabel={item.name}
-              accessibilityRole="button"
-              onPress={() => setOpenId(item.id)}
-              style={({ pressed }) => [styles.row, { backgroundColor: pressed ? t.soft : t.paper, borderColor: t.line }]}
-            >
-              <Feather color={colour(item, t)} name={item.state === 'paused' ? 'pause-circle' : item.state === 'completed' ? 'check-circle' : item.failed ? 'alert-circle' : 'clock'} size={20} />
-              <View style={styles.fill}>
-                <Text numberOfLines={1} style={[type.label, { color: t.ink }]}>
-                  {item.name}
-                </Text>
-                <Text numberOfLines={1} style={[type.small, { color: item.failed && item.state !== 'completed' ? t.red : t.muted }]}>
-                  {scheduleLine(item, now)}
-                </Text>
-              </View>
-              {item.profile !== 'default' ? <Text style={[type.small, { color: t.muted }]}>{item.profile}</Text> : null}
-              <Feather color={t.muted} name="chevron-right" size={18} />
-            </Pressable>
-          )}
-        />
-      )}
-
-      {open ? <ScheduleSheet now={now} onClose={() => setOpenId(null)} schedule={open} /> : null}
-      {adding ? <NewScheduleSheet onClose={() => setAdding(false)} /> : null}
-    </SafeAreaView>
-  )
 }
 
 function SheetFrame({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
@@ -170,7 +86,8 @@ function SheetFrame({ title, onClose, children }: { title: string; onClose: () =
   )
 }
 
-function ScheduleSheet({ schedule, now, onClose }: { schedule: Schedule; now: number; onClose: () => void }) {
+/** One schedule: where its result goes, pause, run now or stop, its text and time, its last runs, delete. */
+export function ScheduleSheet({ schedule, now, onClose }: { schedule: Schedule; now: number; onClose: () => void }) {
   const t = useTheme()
   const [prompt, setPrompt] = useState(schedule.prompt)
   // The choices the text of the host stands for. A form the choices do not have opens as text.
@@ -226,7 +143,7 @@ function ScheduleSheet({ schedule, now, onClose }: { schedule: Schedule; now: nu
 
   return (
     <SheetFrame onClose={onClose} title={schedule.name}>
-      <Text style={[type.small, { color: colour(schedule, t) }]}>
+      <Text style={[type.small, { color: scheduleColour(schedule, t) }]}>
         {[scheduleLine(schedule, now), schedule.scriptOnly ? 'a script, with no agent' : ''].filter(Boolean).join(' · ')}
       </Text>
       <ChoiceRow icon="send" label="The result goes to" onPress={() => setDelivering(true)} value={delivery.label(schedule.deliver)} />
@@ -247,7 +164,7 @@ function ScheduleSheet({ schedule, now, onClose }: { schedule: Schedule; now: nu
       )}
       {catchingUp ? (
         <ChoiceSheet
-          choices={CATCH_UP_CHOICES.map(choice => ({ ...choice, detail: choice.id === 'default' ? 'What the host does for every schedule' : undefined }))}
+          choices={CATCH_UP_CHOICES.map(choice => ({ ...choice, detail: choice.id === 'default' ? 'What the host does for every routine' : undefined }))}
           current={catchUpChoice(schedule.catchUp)}
           footer={<Text style={[type.small, { color: t.muted }]}>What to do with the runs missed while Hermes was not running.</Text>}
           onClose={() => setCatchingUp(false)}
@@ -281,7 +198,7 @@ function ScheduleSheet({ schedule, now, onClose }: { schedule: Schedule; now: nu
       </View>
       {stopping && schedule.running ? (
         <View style={[styles.confirm, { backgroundColor: t.redBg }]}>
-          <Text style={[type.small, { color: t.ink }]}>Stop the run of “{schedule.name}” now? What it did so far stays. The schedule runs again at its next time.</Text>
+          <Text style={[type.small, { color: t.ink }]}>Stop the run of “{schedule.name}” now? What it did so far stays. The routine runs again at its next time.</Text>
           <View style={styles.actions}>
             <Button label="Let it run" onPress={() => setStopping(false)} style={styles.fill} />
             <Button
@@ -335,7 +252,7 @@ function ScheduleSheet({ schedule, now, onClose }: { schedule: Schedule; now: nu
         <Text style={[type.small, { color: t.muted }]}>It has not run yet.</Text>
       )}
 
-      <Button busy={busy === 'delete'} icon="trash-2" label="Delete this schedule" onPress={remove} tone="danger" />
+      <Button busy={busy === 'delete'} icon="trash-2" label="Delete this routine" onPress={remove} tone="danger" />
       {reading ? (
         <SheetFrame onClose={() => setReading(null)} title={`Run, ${reading.title}`}>
           {reading.text === null ? <ActivityIndicator color={t.muted} /> : <Markdown text={reading.text} />}
@@ -345,7 +262,8 @@ function ScheduleSheet({ schedule, now, onClose }: { schedule: Schedule; now: nu
   )
 }
 
-function NewScheduleSheet({ onClose }: { onClose: () => void }) {
+/** A new schedule, written or from a template of the host. */
+export function NewScheduleSheet({ onClose }: { onClose: () => void }) {
   const t = useTheme()
   const [prompt, setPrompt] = useState('')
   const [name, setName] = useState('')
@@ -387,7 +305,7 @@ function NewScheduleSheet({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <SheetFrame onClose={onClose} title="Add a schedule">
+    <SheetFrame onClose={onClose} title="Add a routine">
       <Button icon="layers" label="Start from a template" onPress={openTemplates} />
       {bots.length > 1 ? <ChoiceRow icon="user" label="The bot that does it" onPress={() => setChoosing('bot')} value={ownerBot?.title ?? 'The main bot'} /> : null}
       <Field
@@ -405,7 +323,7 @@ function NewScheduleSheet({ onClose }: { onClose: () => void }) {
       <WhenPicker now={now} onChange={setWhen} showProblem={tried} value={when} />
 
       <ChoiceRow icon="send" label="The result goes to" onPress={() => setChoosing('deliver')} value={delivery.label(deliver)} />
-      <Button busy={busy} icon="plus" label="Add the schedule" onPress={add} tone="primary" />
+      <Button busy={busy} icon="plus" label="Add the routine" onPress={add} tone="primary" />
 
       {choosing === 'bot' ? (
         <ChoiceSheet
@@ -479,7 +397,7 @@ function TemplateSheet({
           />
         )
       )}
-      <Button busy={busy} disabled={Boolean(missing)} icon="plus" label={missing ? `Fill “${missing.label || missing.name}”` : 'Add the schedule'} onPress={make} tone="primary" />
+      <Button busy={busy} disabled={Boolean(missing)} icon="plus" label={missing ? `Fill “${missing.label || missing.name}”` : 'Add the routine'} onPress={make} tone="primary" />
       {picked ? (
         <ChoiceSheet
           choices={(picked.options ?? []).map(option => ({ id: String(option), label: words(picked.name, String(option)) }))}
@@ -495,11 +413,8 @@ function TemplateSheet({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingBottom: space.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   sheetHeader: { paddingTop: space.md, paddingLeft: space.lg },
-  content: { padding: space.lg, gap: space.sm, maxWidth: 760, width: '100%', alignSelf: 'center', flexGrow: 1 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: TOUCH + 16, paddingHorizontal: space.lg, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
   sheet: { padding: space.lg, gap: space.md },
   actions: { flexDirection: 'row', gap: space.md },
   confirm: { gap: space.sm, padding: space.md, borderRadius: radius.md },
