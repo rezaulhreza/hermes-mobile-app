@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { defaultLook } from '@/core/avatars'
 import { type Bot, botInitials, type BotSection, botSlug, knownSections, newSectionId } from '@/core/bots'
 import { type Capability, capabilityCount } from '@/core/capabilities'
+import type { FaceMood } from '@/core/face'
 import { faultWords } from '@/core/format'
 import { APPROVAL_MODES, type ApprovalMode, approvalModeLabel } from '@/core/approvals'
 import { isReasoningLevel, modelLabel, REASONING_LABEL, REASONING_LEVELS, reasoningLabel } from '@/core/models'
@@ -25,7 +26,8 @@ import { Button, Field, IconButton } from './ui'
 
 const say = (error: unknown) => Alert.alert('That did not work', faultWords(error))
 
-export function BotAvatar({ bot, size, t }: { bot: Bot; size: number; t: Palette }) {
+/** `mood` makes a drawn avatar move: see `BotFace`. A photo stays still. */
+export function BotAvatar({ bot, size, t, mood }: { bot: Bot; size: number; t: Palette; mood?: FaceMood }) {
   const picture = useStore($botAvatars)[bot.name]
   const shape = { width: size, height: size, borderRadius: size / 2 }
 
@@ -33,7 +35,7 @@ export function BotAvatar({ bot, size, t }: { bot: Bot; size: number; t: Palette
     <Image accessibilityIgnoresInvertColors source={{ uri: picture }} style={shape} />
   ) : bot.look ? (
     // No photo: the drawn avatar of the bot, the same one the desktop app draws.
-    <BotFace look={bot.look} size={size} />
+    <BotFace look={bot.look} mood={mood} size={size} />
   ) : (
     <View style={[shape, styles.initials, { backgroundColor: bot.isDefault ? t.accentBg : t.soft }]}>
       {/* In a small circle the letters are small too. */}
