@@ -163,7 +163,7 @@ export function SentAttachments({ items, onOpen }: { items: readonly SentAttachm
 }
 
 const styles = StyleSheet.create({
-  shrink: { flexShrink: 1 },
+  shrink: { flexShrink: 1, minWidth: 0 },
   dim: { opacity: 0.45 },
   // Room at the top and the right for the remove badge, which sits on the corner.
   thumbBox: { paddingTop: 6, paddingRight: 6 },
@@ -188,10 +188,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     borderRadius: radius.md
   },
-  sent: { gap: space.sm },
+  sent: { gap: space.sm, maxWidth: '100%' },
   pictures: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
   picture: { borderRadius: radius.md },
   empty: { alignItems: 'center', justifyContent: 'center' },
   // A row of its own, with a surface: it must read as something to tap.
-  file: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 40, paddingHorizontal: space.md, borderRadius: radius.md }
+  file: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 40, paddingHorizontal: space.md, borderRadius: radius.md, flexShrink: 1, minWidth: 0 }
 })

@@ -1080,7 +1080,7 @@ const styles = StyleSheet.create({
   transcript: { padding: space.lg, gap: space.lg, flexGrow: 1, maxWidth: 760, width: '100%', alignSelf: 'center' },
   sent: { alignSelf: 'flex-end', alignItems: 'flex-end', maxWidth: '88%', gap: space.xs },
   // A sent message: ink, with a small corner where it points to its sender.
-  bubble: { paddingHorizontal: space.md, paddingVertical: space.sm + 2, borderRadius: radius.lg - 4, borderBottomRightRadius: 4, gap: space.sm },
+  bubble: { maxWidth: '100%', paddingHorizontal: space.md, paddingVertical: space.sm + 2, borderRadius: radius.lg - 4, borderBottomRightRadius: 4, gap: space.sm },
   teach: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   chips: { gap: space.sm, paddingHorizontal: space.xs, paddingBottom: space.sm },
   composerRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
