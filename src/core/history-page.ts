@@ -13,6 +13,7 @@
 
 import type { TranscriptMessage } from './gateway/gateway-contract.generated'
 import { skillInvocationText } from './gateway/skill-scaffold'
+import { withoutSteerMarker } from './steer'
 import { toolPicture } from './tools'
 
 /** Stored rows a request. A turn with many tool calls is many rows. */
@@ -162,7 +163,7 @@ export function pageMessages(rows: readonly StoredMessage[]): TranscriptMessage[
         continue
       }
 
-      text = text.replace(DISCORD_NOTE, '$1')
+      text = withoutSteerMarker(text).replace(DISCORD_NOTE, '$1')
       text = skillInvocationText(text) ?? text
     }
 

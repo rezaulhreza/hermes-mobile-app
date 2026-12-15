@@ -9,6 +9,7 @@
 
 import { type Arrival, arrivalOf, reviewArrival } from './arrivals'
 import { teachRequest } from './teach'
+import { withoutSteerMarker } from './steer'
 import { type SentAttachment, splitStoredPrompt } from './attachments'
 import type { GatewayEvent } from './gateway/gateway-events'
 import { storedToolOutput, type ToolDetail, toolDetail, toolInput, toolPicture } from './tools'
@@ -58,7 +59,8 @@ export function transcriptFromHistory(
   let transcript = EMPTY_TRANSCRIPT
 
   for (const message of messages) {
-    const text = messageText(message)
+    const raw = messageText(message)
+    const text = message.role === 'user' ? withoutSteerMarker(raw) : raw
 
     const arrival = message.role === 'user' && text ? arrivalOf(text, displayText(message)) : null
 

@@ -913,12 +913,48 @@ export async function dictate(): Promise<string> {
   $dictationWords.set('')
   $dictationNotice.set(null)
   dictating = true
+  const mine = ++dictationRun
 
   const listeners: { remove(): void }[] = []
   let idle: ReturnType<typeof setTimeout> | null = null
-  let watchdog: ReturnType<typeof setTimeout> | null = null
   let ears: RelayEngine | null = null
-  let framesSeen = 0
+  // A watchdog for a microphone that goes quiet, not only one that never starts: the phone can
+  // drop the input after a route or audio session change. Restart the input, keep the words.
+  let lastFrameAt = Date.now()
+  let silentRestarts = 0
+  let restarting = false
+
+  const restartMicrophone = async (): Promise<void> => {
+    restarting = true
+
+    try {
+      audio.stop()
+      await wait(MIC_RESTART_PAUSE_MS)
+
+      if (dictationRun !== mine || $dictation.get() === 'off') {
+        return
+      }
+
+      const ok = await Promise.race([audio.start(DICTATION_AUDIO).then(() => true).catch(() => false), wait(MIC_OPEN_MS).then(() => false)])
+
+      if (dictationRun !== mine || !dictating || $dictation.get() === 'off') {
+        // A dictation that ended while the input was starting leaves no microphone open.
+        if (ok && !dictating && $dictation.get() === 'off') {
+          audio.stop()
+        }
+
+        return
+      }
+
+      if (ok && fedOnly) {
+        audio.setMuted(true)
+      }
+
+      lastFrameAt = Date.now()
+    } finally {
+      restarting = false
+    }
+  }
 
   try {
     const permission = await requestRecordingPermissionsAsync()
@@ -938,7 +974,8 @@ export async function dictate(): Promise<string> {
     const early: { pcm: Uint8Array; level: number }[] = []
     listeners.push(
       audio.addListener('onFrame', frame => {
-        framesSeen += 1
+        lastFrameAt = Date.now()
+        silentRestarts = 0
         const fed = injected.shift()
         const pcm = fed ?? pcmBytes(frame.data)
         const level = fed ? frameLevel(fed) : frame.level
@@ -956,10 +993,7 @@ export async function dictate(): Promise<string> {
     // A microphone that does not open must not hold every later dictation off for ever.
     // Dictation needs only the microphone: voice processing (echo cancellation) is for a call
     // and takes a moment to start, so it stays off here and the first word has no wait.
-    const opened = await Promise.race([
-      audio.start({ inputRate: INPUT_SAMPLE_RATE, frameMs: FRAME_MS, duckGain: 1, speaker: true, voiceProcessing: false }).then(() => true),
-      wait(MIC_OPEN_MS).then(() => false)
-    ])
+    const opened = await Promise.race([audio.start(DICTATION_AUDIO).then(() => true), wait(MIC_OPEN_MS).then(() => false)])
 
     if (!opened) {
       audio.stop()
@@ -987,7 +1021,7 @@ export async function dictate(): Promise<string> {
 
     $dictation.set('listening')
 
-    return await new Promise<string>((resolve, reject) => {
+    return await new Promise<string>(resolve => {
       endDictation = resolve
 
       // The parts the user said so far, one for each stretch of speech between two pauses.
@@ -998,6 +1032,12 @@ export async function dictate(): Promise<string> {
       let finishing = false
       const words = (partial = '') => [...said, partial.trim()].filter(Boolean).join(' ')
       const done = () => resolve(words())
+      // A microphone that gives no sound, or goes quiet, ends the listen with what was said.
+      // The user gets one line above the field, not a fault screen.
+      dictationFault = message => {
+        $dictationNotice.set(`Dictation stopped: ${message}. Tap the microphone to try again.`)
+        done()
+      }
       // A listen that hears nothing does not hold the microphone open for ever. The words said so far are kept.
       const waitForSpeech = () => {
         clearTimeout(idle ?? undefined)
@@ -1060,29 +1100,45 @@ export async function dictate(): Promise<string> {
 
       ears = localEars
       dictationEngine = localEars
-      // A microphone that sends no frames at all is not a dictation: say so instead of staying silent.
-      watchdog = setTimeout(() => {
-        if (!framesSeen) {
-          reject(new Error('The microphone gave no sound. Try again.'))
+      // A microphone that stops sending frames is restarted, not reported as a fault at once.
+      const micWatch = setInterval(() => {
+        if (restarting || Date.now() - lastFrameAt < MIC_SILENCE_MS) {
+          return
         }
-      }, NO_FRAMES_MS)
+
+        if (silentRestarts >= MIC_RESTARTS_MAX) {
+          dictationFault?.('the microphone gave no sound')
+          clearInterval(micWatch)
+
+          return
+        }
+
+        silentRestarts += 1
+        void restartMicrophone()
+      }, MIC_WATCH_STEP_MS)
+      listeners.push({ remove: () => clearInterval(micWatch) })
       void localEars.start()
       early.splice(0).forEach(item => localEars.frame(item.pcm, item.level))
     })
   } finally {
     clearTimeout(idle ?? undefined)
-    if (watchdog) {
-      clearTimeout(watchdog)
-    }
 
     dictating = false
+    if (dictationRun === mine) {
+      dictationRun += 1
+    }
+
     listeners.forEach(listener => listener.remove())
     dictationEngine?.stop()
     dictationEngine = null
     endDictation = null
     finishDictation = null
+    dictationFault = null
     ears = null
+
+    // The audio of this dictation ends here. A newer dictation cannot start before this block ends.
     audio.stop()
+
     $dictationWords.set('')
     $dictation.set('off')
   }
@@ -1091,14 +1147,26 @@ export async function dictate(): Promise<string> {
 let dictationEngine: RelayEngine | null = null
 /** A dictation runs, from the tap to the end of its clean-up. */
 let dictating = false
+/** Counts starts and ends, so a late microphone start from an ended dictation stops itself. */
+let dictationRun = 0
+/** Ends the listen in progress with a line above the field. */
+let dictationFault: ((message: string) => void) | null = null
+/** The audio options of a dictation: the microphone only, without the echo cancellation of a call. */
+const DICTATION_AUDIO = { inputRate: INPUT_SAMPLE_RATE, frameMs: FRAME_MS, duckGain: 1, speaker: true, voiceProcessing: false }
 /** How long a dictation waits to learn what the host can do, before it starts with no live words. */
 const HOST_WAIT_MS = 1500
 /** The microphone must open, or the dictation fails and can be tried again. */
 const MIC_OPEN_MS = 8000
 /** Frames kept while the microphone opens and the host answers. */
 const EARLY_FRAMES_MAX = 120
-/** A dictation that gets no audio frames at all for this long fails and says why. */
-const NO_FRAMES_MS = 4000
+/** No frames for this long while listening: the input stopped, restart it. */
+const MIC_SILENCE_MS = 1500
+/** Time between checks of the microphone frames. */
+const MIC_WATCH_STEP_MS = 500
+/** Restarts of a silent microphone before the dictation ends with its words kept. */
+const MIC_RESTARTS_MAX = 2
+/** Time between the stop and the start of a restarted microphone. */
+const MIC_RESTART_PAUSE_MS = 150
 
 export function cancelDictation(): void {
   endDictation?.('')
