@@ -94,7 +94,9 @@ export default function Chats() {
   const linkError = useStore($linkError)
   const requests = useStore($requests)
   const query = useStore($sessionQuery)
-  const [starting, setStarting] = useState(false)
+  const [starting, setStarting] = useState<string | null>(null)
+  // A tap on another plus while one chat opens must not start a second chat.
+  const startingRef = useRef(false)
   const pull = usePull(refreshSessions)
   // The next page loads when the user reaches the end, not at the start: a short list would ask for every page at once.
   const moved = useRef(false)
@@ -230,7 +232,13 @@ export default function Chats() {
 
   /** A new chat. With a bot: a chat with it. With none: with the bot the list shows, or the default bot of the host. */
   const startChat = async (with_?: { bot?: Bot; key: string }) => {
-    setStarting(true)
+    if (startingRef.current) {
+      return
+    }
+
+    startingRef.current = true
+    // Only the button that was tapped shows the busy state; the other plus buttons stay still.
+    setStarting(with_ ? `bot:${with_.key}` : 'new')
 
     try {
       const start = with_ ? with_.bot : (shownBot ?? bots?.find(bot => bot.name === $defaultBot.get()))
@@ -241,7 +249,8 @@ export default function Chats() {
     } catch (error) {
       say(error)
     } finally {
-      setStarting(false)
+      startingRef.current = false
+      setStarting(null)
     }
   }
 
@@ -268,7 +277,7 @@ export default function Chats() {
           onPress={() => (tap(), setInbox(true))}
           t={t}
         />
-        <RoundButton disabled={linkState !== 'open' || starting} icon="plus" inverse label="New chat" onPress={() => void startChat()} t={t} />
+        <RoundButton disabled={linkState !== 'open' || starting === 'new'} icon="plus" inverse label="New chat" onPress={() => void startChat()} t={t} />
       </View>
 
       {linkState !== 'open' ? (
@@ -361,7 +370,7 @@ export default function Chats() {
               {thread.unread ? <UnreadCount count={thread.unread} t={t} /> : null}
               <Chevron colour={t.muted} progress={progress} />
             </Pressable>
-            <HeadButton disabled={linkState !== 'open' || starting} icon="plus" label={`New chat with ${thread.title}`} onPress={() => void startChat({ bot: thread.bot, key: thread.key })} />
+            <HeadButton disabled={linkState !== 'open' || starting === `bot:${thread.key}`} icon="plus" label={`New chat with ${thread.title}`} onPress={() => void startChat({ bot: thread.bot, key: thread.key })} />
           </View>
         )}
         live={thread.state === 'working' || thread.state === 'replying'}
