@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
+import { router, useFocusEffect } from 'expo-router'
 import { useCallback, useEffect, useState } from 'react'
 import { ActivityIndicator, Alert, type LayoutChangeEvent, Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native'
 import Animated, { Easing, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSpring, withTiming } from 'react-native-reanimated'
@@ -8,7 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { BotFace } from '@/components/bot-face'
 import { BotAvatar } from '@/components/bot-sheet'
-import { NewScheduleSheet, ScheduleSheet, useDelivery } from '@/components/schedule-sheets'
+import { NewScheduleSheet, useDelivery } from '@/components/schedule-sheets'
 import { Sweep } from '@/components/sweep'
 import { Button, Notice } from '@/components/ui'
 import { defaultLook } from '@/core/avatars'
@@ -34,18 +34,13 @@ export default function Routines() {
   const linkState = useStore($linkState)
   const bots = useStore($bots)
   const delivery = useDelivery()
-  // A link from elsewhere (the notification panel) can name the routine to open.
-  const params = useLocalSearchParams<{ open?: string }>()
   const [failure, setFailure] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
-  const [openKey, setOpenKey] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   // The switch moves at once; the list of the host says the truth when it answers.
   const [turning, setTurning] = useState<Record<string, boolean>>({})
   const [running, setRunning] = useState<string | null>(null)
-  const open = schedules?.find(schedule => keyOf(schedule) === openKey || schedule.id === openKey)
-
   const load = useCallback(() => loadSchedules().then(() => setFailure(null), error => setFailure(faultWords(error))), [])
 
   useFocusEffect(
@@ -56,23 +51,6 @@ export default function Routines() {
     }, [linkState, load])
   )
 
-  // iOS shows a sheet only from a screen that is on view: the routine a link names opens once the tab has come in.
-  const asked = params.open
-
-  useFocusEffect(
-    useCallback(() => {
-      if (!asked) {
-        return
-      }
-
-      const timer = setTimeout(() => {
-        setOpenKey(asked)
-        router.setParams({ open: undefined })
-      }, 350)
-
-      return () => clearTimeout(timer)
-    }, [asked])
-  )
 
   // "Next in 5 min" and the mark of now must stay true while the screen is open.
   useEffect(() => {
@@ -80,6 +58,17 @@ export default function Routines() {
 
     return () => clearInterval(timer)
   }, [])
+
+  /** A routine opens on its own screen, with its runs. */
+  const show = (schedule: Schedule) => router.push({ pathname: '/routine', params: { id: schedule.id, profile: schedule.profile } })
+
+  const showId = (id: string) => {
+    const found = schedules?.find(item => item.id === id)
+
+    if (found) {
+      show(found)
+    }
+  }
 
   const isOn = (schedule: Schedule) => turning[keyOf(schedule)] ?? routineOn(schedule)
 
@@ -129,7 +118,7 @@ export default function Routines() {
           <Feather color={t.onInverse} name="plus" size={20} />
         </Pressable>
       </View>
-      {schedules?.length ? <DayStrip marks={marks} now={now} onOpen={id => setOpenKey(id)} t={t} /> : null}
+      {schedules?.length ? <DayStrip marks={marks} now={now} onOpen={showId} t={t} /> : null}
     </View>
   )
 
@@ -177,10 +166,10 @@ export default function Routines() {
 
             return (
               <Pressable
-                accessibilityHint="Opens the routine"
+                accessibilityHint="Opens the routine and its runs"
                 accessibilityLabel={`${item.name}. ${routineLine(item, now)}`}
                 accessibilityRole="button"
-                onPress={() => setOpenKey(keyOf(item))}
+                onPress={() => show(item)}
                 style={({ pressed }) => [styles.row, { borderTopColor: t.line }, pressed && { backgroundColor: t.soft }]}
               >
                 <View style={[styles.rowBody, !on && styles.off]}>
@@ -209,7 +198,7 @@ export default function Routines() {
                         >
                           {running === keyOf(item) ? <ActivityIndicator color={t.onInverse} size="small" /> : <Text style={[styles.pillText, { color: t.onInverse }]}>Run again</Text>}
                         </Pressable>
-                        <Pressable accessibilityRole="button" onPress={() => setOpenKey(keyOf(item))} style={({ pressed }) => [styles.pill, { backgroundColor: t.soft }, pressed && styles.pressed]}>
+                        <Pressable accessibilityRole="button" onPress={() => show(item)} style={({ pressed }) => [styles.pill, { backgroundColor: t.soft }, pressed && styles.pressed]}>
                           <Text style={[styles.pillText, { color: t.ink }]}>See the error</Text>
                         </Pressable>
                       </View>
@@ -226,7 +215,6 @@ export default function Routines() {
         />
       )}
 
-      {open ? <ScheduleSheet now={now} onClose={() => setOpenKey(null)} schedule={open} /> : null}
       {adding ? <NewScheduleSheet onClose={() => setAdding(false)} /> : null}
     </SafeAreaView>
   )

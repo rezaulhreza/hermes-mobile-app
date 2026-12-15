@@ -65,7 +65,8 @@ export function scheduleColour(schedule: Schedule, t: Palette): string {
   return schedule.failed && schedule.state !== 'completed' ? t.red : schedule.state === 'scheduled' ? t.green : t.muted
 }
 
-function SheetFrame({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+/** A page sheet with a title and a close button. */
+export function SheetFrame({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   const t = useTheme()
   const insets = useSafeAreaInsets()
 

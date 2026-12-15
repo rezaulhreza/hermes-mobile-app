@@ -1,6 +1,6 @@
 /** The schedules (cron jobs) of the active workspace, for every bot. */
 
-import { atom } from 'nanostores'
+import { atom, map } from 'nanostores'
 
 import { type Blueprint, blueprintRows, type DeliveryTarget, runFilePath, type Schedule, stopWords, type ScheduleRun, scheduleRows, scheduleRuns } from '@/core/cron'
 
@@ -115,12 +115,29 @@ export async function loadRunText(schedule: Schedule, run: ScheduleRun): Promise
   return (await api().request<{ text?: string }>({ path: `/api/fs/read-text?path=${encodeURIComponent(path)}` })).text ?? ''
 }
 
+/** The run history of the routines whose screen is open, by `profile:id`. A screen empties its entry when it closes. */
+export const $routineRuns = map<Record<string, ScheduleRun[]>>({})
+
+export const runsKey = (schedule: Pick<Schedule, 'id' | 'profile'>) => `${schedule.profile}:${schedule.id}`
+
+/** Read the history of one routine again. A failure keeps what shows, and throws for the screen to say. */
+export async function refreshRuns(schedule: Schedule): Promise<void> {
+  $routineRuns.setKey(runsKey(schedule), await loadRuns(schedule, 40))
+}
+
+export function forgetRuns(schedule: Pick<Schedule, 'id' | 'profile'>): void {
+  const { [runsKey(schedule)]: _gone, ...rest } = $routineRuns.get()
+
+  $routineRuns.set(rest)
+}
+
 /** The last runs of a schedule, newest first. The host gives at most 100. */
 export async function loadRuns(schedule: Schedule, limit = 10): Promise<ScheduleRun[]> {
   return scheduleRuns(await jobRequest(schedule, `/runs?limit=${limit}`, 'GET'))
 }
 
 export function clearSchedules(): void {
+  $routineRuns.set({})
   $deliveryTargets.set(null)
   $schedules.set(null)
 }

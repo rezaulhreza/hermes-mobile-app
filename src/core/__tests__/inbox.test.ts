@@ -89,7 +89,7 @@ describe('failedItems', () => {
   it('lists each failed routine with the first line of its fault', () => {
     const [item] = failedItems([schedule('price', { name: 'Price watch', failed: true, lastError: 'The site refused the request.\nTrace', profile: 'researcher' })])
 
-    expect(item).toMatchObject({ tone: 'failed', title: 'Price watch', line: 'The site refused the request. Open Routines to run it again.', profile: 'researcher', target: { routine: 'price' } })
+    expect(item).toMatchObject({ tone: 'failed', title: 'Price watch', line: 'The site refused the request.', profile: 'researcher', target: { routine: { id: 'price', profile: 'researcher' } } })
   })
 })
 

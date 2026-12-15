@@ -167,7 +167,7 @@ function Panel({ onClose, leave, t }: { onClose: () => void; leave: (go: () => v
     tap()
     leave(() =>
       'routine' in target
-        ? router.navigate({ pathname: '/routines', params: { open: target.routine } })
+        ? router.push({ pathname: '/routine', params: { id: target.routine.id, profile: target.routine.profile } })
         : openChat({ id: target.chat.id, title: target.chat.title, profile: target.chat.profile })
     )
   }

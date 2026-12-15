@@ -23,7 +23,7 @@ export const INBOX_FILTERS: readonly { id: InboxFilter; label: string }[] = [
 ]
 
 /** Where a tap on an item goes: a chat, or a routine on the Routines tab. */
-export type InboxTarget = { chat: { id: string; title: string; profile?: string } } | { routine: string }
+export type InboxTarget = { chat: { id: string; title: string; profile?: string } } | { routine: { id: string; profile: string } }
 
 export interface InboxItem {
   id: string
@@ -96,11 +96,11 @@ export function failedItems(schedules: readonly Schedule[] | null): InboxItem[] 
     id: `failed:${schedule.profile}:${schedule.id}`,
     tone: 'failed',
     title: schedule.name,
-    line: schedule.lastError ? `${schedule.lastError.split('\n')[0].trim()} Open Routines to run it again.` : 'The last run failed. Open Routines to run it again.',
+    line: schedule.lastError ? schedule.lastError.split('\n')[0].trim() : 'The last run failed.',
     when: schedule.lastRunAt ? clockWords(new Date(schedule.lastRunAt)) : '',
     profile: schedule.profile,
     mood: 'idle',
-    target: { routine: schedule.id }
+    target: { routine: { id: schedule.id, profile: schedule.profile } }
   }))
 }
 
@@ -138,7 +138,7 @@ export function runningItems({ rows, bots, live, work, schedules }: RunningInput
         when: 'now',
         profile: schedule.profile,
         mood: 'work',
-        target: { routine: schedule.id }
+        target: { routine: { id: schedule.id, profile: schedule.profile } }
       })
     )
   // A bot at work on a task outside a chat that shows here already.
