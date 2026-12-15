@@ -269,9 +269,9 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
 
   const transcript = conversation?.transcript
   const running = transcript?.running ?? false
-  // The face of the bot moves while it thinks and while a command of the turn runs.
-  const toolAtWork = transcript?.items.some(item => item.kind === 'tool' && item.state === 'running') ?? false
-  const faceMood: FaceMood = running ? (toolAtWork ? 'work' : 'think') : 'idle'
+  // The face of the bot moves while a turn runs. It keeps one mood for the whole turn: switching
+  // mood with every tool step made the face flicker.
+  const faceMood: FaceMood = running ? 'think' : 'idle'
   // The agent used the host's screen or a browser in this chat, or the user still holds the screen: offer the view.
   const screen = useMemo(() => screenWork(transcript?.items ?? []), [transcript?.items])
   const holdsScreen = useStore($screenHold) !== null
