@@ -132,6 +132,11 @@ describe('filters', () => {
     expect(sessionListPath('current')).not.toMatch(/offset|source/)
   })
 
+  it('asks for conversations with messages, so empty sessions do not change the count', () => {
+    expect(sessionListPath('current')).toContain('min_messages=1')
+    expect(sessionListPath('archived')).toContain('min_messages=1')
+  })
+
   it('asks for as many rows as the list already shows, so a refresh keeps the pages', () => {
     expect(sessionListPath('current', { limit: 250 })).toContain('limit=250')
     expect(sessionListPath('current')).toContain('limit=100')

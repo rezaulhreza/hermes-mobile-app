@@ -310,7 +310,10 @@ export async function refreshSessions(): Promise<void> {
     // The user can change the view, the source or the profile while the request runs. An answer for another one is not shown.
     if (view === $sessionView.get() && source === $sessionSource.get() && profile === $sessionProfile.get() && !$sessionProject.get()) {
       $sessions.set(rowsInView(page, view))
-      $sessionTotals.set(result.profile_totals ?? null)
+      // A host without per-profile totals keeps the count it gave before: a fallback to the page rows makes the count jump.
+      if (result.profile_totals) {
+        $sessionTotals.set(result.profile_totals)
+      }
       void loadLastMessages(rowsInView(page, view), startList ? { workspaceId } : undefined)
       $sessionsMore.set(page.length >= SESSION_PAGE && (result.total ?? Infinity) > page.length)
       $sessionSources.set(withSources($sessionSources.get(), page.map(row => row.source)))
@@ -345,7 +348,9 @@ export async function loadMoreSessions(): Promise<void> {
     // The offset counts the rows on screen. A refresh or another filter in the meantime makes this page wrong.
     if (view === $sessionView.get() && source === $sessionSource.get() && profile === $sessionProfile.get() && offset === $sessions.get().length) {
       $sessions.set(withSessionPage($sessions.get(), rowsInView(page, view)))
-      $sessionTotals.set(result.profile_totals ?? $sessionTotals.get())
+      if (result.profile_totals) {
+        $sessionTotals.set(result.profile_totals)
+      }
       void loadLastMessages(rowsInView(page, view))
       $sessionsMore.set(page.length >= SESSION_PAGE && (result.total ?? Infinity) > offset + page.length)
       $sessionSources.set(withSources($sessionSources.get(), page.map(row => row.source)))

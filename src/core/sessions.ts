@@ -66,7 +66,9 @@ export interface SessionPage {
 
 export function sessionListPath(view: SessionView, { source, offset = 0, profile, limit = SESSION_PAGE }: SessionPage = {}): string {
   // The list across profiles: each bot is a profile with its own store of conversations.
-  const base = `/api/profiles/sessions?limit=${limit}&order=recent&archived=${view === 'archived' ? 'only' : 'exclude'}`
+  // A conversation with no message is not a chat yet. Apps create empty sessions as they open
+  // and close, and counting them made the chat count creep up.
+  const base = `/api/profiles/sessions?limit=${limit}&order=recent&archived=${view === 'archived' ? 'only' : 'exclude'}&min_messages=1`
 
   return [
     base,
