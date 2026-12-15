@@ -92,7 +92,7 @@ import { $requests, answerRequest } from '@/store/requests'
 import { tap } from '@/native/haptics'
 import { $screenHold } from '@/store/screen'
 import { $sessions, markSessionRead } from '@/store/sessions'
-import { $call, $callEnded, $callMuted, $callSession, endCall, setCallMuted, startCall } from '@/store/voice'
+import { $call, $callEnded, $callMuted, $callSession, $dictationNotice, endCall, setCallMuted, startCall } from '@/store/voice'
 import { lineOf, MONO, radius, space, TOUCH, type } from '@/theme/tokens'
 import { useKeyboardOpen } from '@/theme/use-keyboard'
 import { useTheme } from '@/theme/use-theme'
@@ -166,7 +166,7 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
         setDraft(current => (current.trim() ? `${current.trimEnd()} ${text}` : text))
       }
     },
-    onFault: say
+    onFault: problem => $dictationNotice.set(problem instanceof Error ? problem.message : String(problem))
   })
   const previewUrl = useStore($previews)[sessionId ?? '']?.url
   // The agent opened a page for the user: show it. The user can put it away; a new address shows again.

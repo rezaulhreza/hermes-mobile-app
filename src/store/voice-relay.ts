@@ -82,6 +82,8 @@ export class RelayEngine implements VoiceEngine {
   private heldSpeech = false
   private busy = false
   private stream: WebSocket | null = null
+  /** A socket is on its way (a ticket request and the socket open are both round trips). */
+  private dialing = false
   /** Live sessions in a row that the host refused. One refusal may be a slow provider; two means the host has no live words. */
   private streamRefusals = 0
   /** The live words read as a whole sentence. */
@@ -118,6 +120,12 @@ export class RelayEngine implements VoiceEngine {
 
   async start(): Promise<void> {
     this.active = true
+
+    if (this.dictation && this.liveStt) {
+      // A dictation is a tap to talk: dial the live socket now, so the first word does not wait
+      // for the ticket, the socket and the provider session.
+      void this.openStream([])
+    }
   }
 
   stop(): void {
@@ -253,7 +261,15 @@ export class RelayEngine implements VoiceEngine {
     this.events.hearing()
 
     if (this.liveStt) {
-      void this.openStream(this.frames)
+      const socket = this.stream
+
+      if (socket?.readyState === WebSocket.OPEN) {
+        // A socket that was already open has none of these frames yet.
+        this.frames.forEach(frame => socket.send(frame))
+      } else if ((!socket || socket.readyState > WebSocket.OPEN) && !this.dialing) {
+        this.stream = null
+        void this.openStream(this.frames)
+      }
     }
   }
 
@@ -291,6 +307,11 @@ export class RelayEngine implements VoiceEngine {
 
       this.events.utterance(said, turn)
 
+      if (this.dictation && this.active && this.liveStt) {
+        // The user pauses between parts. Dial the next socket now, before they speak again.
+        void this.openStream([])
+      }
+
       if (said && this.active && !this.bySentence && !this.dictation) {
         // Dial the voice now, while the agent thinks: the first sentence then has no wait for a socket.
         this.reply ??= this.openReply()
@@ -304,8 +325,20 @@ export class RelayEngine implements VoiceEngine {
   }
 
   private async openStream(backlog: readonly Uint8Array[]): Promise<void> {
+    if (this.dialing || this.stream) {
+      return
+    }
+
+    this.dialing = true
+
     try {
       const socket = await openSiblingSocket('/api/audio/transcribe-stream')
+
+      if (!this.active) {
+        socket.close()
+
+        return
+      }
 
       this.stream = socket
       socket.onopen = () => {
@@ -324,9 +357,17 @@ export class RelayEngine implements VoiceEngine {
           this.streamFinal?.(String(data.transcript ?? '').trim())
         } else if (data?.type === 'error') {
           // The recording path takes over for this turn, and for the rest of the call when the host refuses again.
-          trace(`transcribe-stream error ${String((data as { message?: unknown }).message ?? '')}`)
-          this.streamRefusals += 1
-          this.liveStt = this.streamRefusals < 2
+          const reason = String((data as { message?: unknown }).message ?? '')
+          trace(`transcribe-stream error ${reason}`)
+
+          if (/no live stt/i.test(reason)) {
+            this.liveStt = false
+          } else if (!(this.dictation && this.frames === null)) {
+            // A socket that was open with no audio yet can time out at the provider: the next
+            // part dials again and live words stay on.
+            this.streamRefusals += 1
+            this.liveStt = this.streamRefusals < 2
+          }
 
           if (this.stream === socket) {
             this.stream = null
@@ -345,6 +386,8 @@ export class RelayEngine implements VoiceEngine {
       }
     } catch {
       this.liveStt = false
+    } finally {
+      this.dialing = false
     }
   }
 

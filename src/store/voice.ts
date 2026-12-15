@@ -199,7 +199,11 @@ export async function loadEngines(): Promise<EngineChoice[]> {
     api.request<GptLiveStatus>({ path: '/api/audio/voice-live/status', timeoutMs: 8000 }).catch(() => null)
   ])
 
-  host = { deepgram, liveStt: Boolean(config?.stt?.streaming) }
+  // A voice-config answer that did not arrive is not an answer: keep the old state so the next
+  // dictation asks again, instead of using the slow recording path for the rest of the session.
+  if (config) {
+    host = { deepgram, liveStt: Boolean(config.stt?.streaming) }
+  }
 
   const choices: EngineChoice[] = [
     {
@@ -950,7 +954,12 @@ export async function dictate(): Promise<string> {
     )
 
     // A microphone that does not open must not hold every later dictation off for ever.
-    const opened = await Promise.race([audio.start({ inputRate: INPUT_SAMPLE_RATE, frameMs: FRAME_MS, duckGain: 1, speaker: true }).then(() => true), wait(MIC_OPEN_MS).then(() => false)])
+    // Dictation needs only the microphone: voice processing (echo cancellation) is for a call
+    // and takes a moment to start, so it stays off here and the first word has no wait.
+    const opened = await Promise.race([
+      audio.start({ inputRate: INPUT_SAMPLE_RATE, frameMs: FRAME_MS, duckGain: 1, speaker: true, voiceProcessing: false }).then(() => true),
+      wait(MIC_OPEN_MS).then(() => false)
+    ])
 
     if (!opened) {
       audio.stop()
@@ -1030,7 +1039,12 @@ export async function dictate(): Promise<string> {
         },
         stopWord: () => undefined,
         changed: () => undefined,
-        lost: text => reject(new Error(text))
+        // A host that does not answer must not throw away the words the user already said,
+        // and must not open a fault screen. Say why above the field and keep the words.
+        lost: text => {
+          $dictationNotice.set(`Dictation stopped: ${text}`)
+          done()
+        }
       }, DICTATION_PREROLL_FRAMES, true)
 
       finishDictation = () => {
