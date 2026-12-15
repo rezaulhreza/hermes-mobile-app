@@ -200,13 +200,19 @@ export async function resumeConversation(storedId: string, title = '', profile?:
   const opened = whole ?? result
   const generation = (opened as SessionResumeResult & { execution_generation?: number }).execution_generation
   const messages = whole ? (whole.messages ?? []) : pageMessages(rows ?? [])
+  // A canonical host lists prompts still waiting in `pending`, not in the older `queued` field.
+  type PendingRow = { text?: unknown; status?: unknown; steering?: unknown; display_kind?: unknown }
+  const pending = ((opened as SessionResumeResult & { pending?: PendingRow[] }).pending ?? (result as SessionResumeResult & { pending?: PendingRow[] }).pending ?? []).filter(
+    item => typeof item.text === 'string' && item.text.trim() && item.display_kind !== 'hidden' && (item.status === 'queued' || item.steering === true)
+  )
+  const pendingQueued = pending.map(item => withoutMentionNote(String(item.text)))
 
   $conversations.setKey(result.session_id, {
     sessionId: result.session_id,
     storedId: result.stored_session_id || storedId,
     title: result.info?.title ?? title,
     info: result.info ?? {},
-    transcript: transcriptFromHistory(messages, Boolean(result.running), result.queued?.user),
+    transcript: transcriptFromHistory(messages, Boolean(result.running), result.queued?.user, pendingQueued),
     ...(typeof generation === 'number' ? { generation } : {}),
     ...scope,
     ...(whole || !rows ? {} : { history: { offset: rows.length, oldestId: oldestRowId(rows), more: rows.length >= HISTORY_PAGE, loading: false } })

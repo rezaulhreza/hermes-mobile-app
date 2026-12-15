@@ -191,6 +191,16 @@ describe('transcript', () => {
     expect(transcriptFromHistory(stored.slice(0, 2) as never, true, 'later').items[2]).toMatchObject({ delivery: 'queued' })
   })
 
+  it('restores canonical pending prompts when the chat opens again', () => {
+    const stored = [{ role: 'user', text: 'first' }, { role: 'assistant', text: 'ok' }]
+    const t = transcriptFromHistory(stored as never, true, null, ['later', 'last'])
+
+    expect(t.items.slice(2)).toMatchObject([
+      { kind: 'user', text: 'later', delivery: 'queued' },
+      { kind: 'user', text: 'last', delivery: 'queued' }
+    ])
+  })
+
   it('shows the answer to a side question as command output', () => {
     const t = run([{ type: 'btw.complete', payload: { task_id: 'x', question: 'why?', text: 'Because.' } }])
 

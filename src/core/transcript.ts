@@ -52,7 +52,8 @@ export const EMPTY_TRANSCRIPT: Transcript = { items: [], running: false, status:
 export function transcriptFromHistory(
   messages: readonly TranscriptMessage[],
   running = false,
-  queuedText?: string | null
+  queuedText?: string | null,
+  pendingQueued?: readonly string[]
 ): Transcript {
   let transcript = EMPTY_TRANSCRIPT
 
@@ -85,7 +86,13 @@ export function transcriptFromHistory(
     }
   }
 
-  return { ...withQueuedFromHistory(transcript, splitStoredPrompt(queuedText ?? '').text), running }
+  const queued = [queuedText ?? '', ...(pendingQueued ?? [])]
+
+  for (const text of queued) {
+    transcript = withQueuedFromHistory(transcript, splitStoredPrompt(text).text)
+  }
+
+  return { ...transcript, running }
 }
 
 /**
@@ -112,10 +119,13 @@ function withQueuedFromHistory(transcript: Transcript, text: string): Transcript
     return transcript
   }
 
-  const last = transcript.items[transcript.items.length - 1]
+  // The stored history holds a queued prompt near its end. Label that row; do not add a second one.
+  for (let index = transcript.items.length - 1; index >= 0; index -= 1) {
+    const item = transcript.items[index]
 
-  if (last?.kind === 'user' && last.text.trim() === text) {
-    return { ...transcript, items: [...transcript.items.slice(0, -1), { ...last, delivery: 'queued' }] }
+    if (item.kind === 'user' && item.text.trim() === text) {
+      return { ...transcript, items: transcript.items.map((row, at) => (at === index ? { ...item, delivery: 'queued' } : row)) }
+    }
   }
 
   return push(transcript, key => ({ kind: 'user', key, text, delivery: 'queued' }))
