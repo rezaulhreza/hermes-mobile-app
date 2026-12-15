@@ -1,4 +1,4 @@
-import { catchUpChoice, catchUpValue, scheduleLine, scheduleRows, scheduleRuns, stopWords, untilWords, whenWords } from '../cron'
+import { catchUpChoice, catchUpValue, runDuration, runHistory, scheduleLine, scheduleRows, scheduleRuns, stopWords, untilWords, whenWords } from '../cron'
 
 const NOW = Date.parse('2026-10-09T12:00:00Z')
 
@@ -72,10 +72,56 @@ it('says a time to go in words', () => {
 })
 
 it('reads the run history', () => {
-  expect(scheduleRuns({ runs: [{ id: 'r1', title: 'COMPLETED · # Cron Job: **Prune**', started_at: 100 }, { title: 'no id' }] })).toEqual([
-    { id: 'r1', hasChat: true, title: 'COMPLETED · Cron Job: Prune', at: 100_000 }
+  expect(scheduleRuns({ runs: [{ id: 'r1', title: 'COMPLETED · # Cron Job: **Prune**', started_at: 100, ended_at: 160 }, { title: 'no id' }] })).toEqual([
+    { id: 'r1', hasChat: true, title: 'Cron Job: Prune', at: 100_000, endedAt: 160_000, result: 'done' }
   ])
   expect(scheduleRuns(null)).toEqual([])
+})
+
+describe('the result of a run', () => {
+  const one = (run: Record<string, unknown>) => scheduleRuns({ runs: [{ id: 'r', started_at: 100, ...run }] })[0]
+
+  it('takes the verdict of the ledger first', () => {
+    expect(one({ title: 'Prune', execution_outcome: { status: 'failed' }, ended_at: 110 }).result).toBe('failed')
+    expect(one({ title: 'CANCELLED · stopped by owner', execution_outcome: { status: 'cancelled' } })).toMatchObject({ result: 'stopped', title: 'stopped by owner' })
+  })
+
+  it('reads the verdict at the start of the title of a run with no conversation', () => {
+    expect(one({ id: 'cron_output:j:x', title: 'MISSED · the host was off' })).toMatchObject({ result: 'missed', title: 'the host was off', hasChat: false })
+  })
+
+  it('marks a run in flight, with no end yet', () => {
+    expect(one({ title: 'Sync', is_active: true, ended_at: 120 })).toMatchObject({ result: 'running', endedAt: null })
+  })
+
+  it('does not claim that a run with no verdict went well', () => {
+    expect(one({ title: 'Old run', ended_at: 130 }).result).toBe('ended')
+  })
+})
+
+describe('runDuration and runHistory', () => {
+  const run = { at: 1_000_000, endedAt: null as number | null, result: 'done' as const }
+
+  it('says how long a run took', () => {
+    expect(runDuration({ ...run, endedAt: 1_045_000 }, 0)).toBe('45 s')
+    expect(runDuration({ ...run, endedAt: 1_000_000 + 190_000 }, 0)).toBe('3 min')
+    expect(runDuration({ ...run, endedAt: 1_000_000 + 65 * 60_000 }, 0)).toBe('1 h 5 min')
+    expect(runDuration({ ...run, endedAt: 1_000_000 + 120 * 60_000 }, 0)).toBe('2 h')
+  })
+
+  it('counts a run in flight up to now, and says nothing with no end', () => {
+    expect(runDuration({ at: 1_000_000, endedAt: null, result: 'running' }, 1_030_000)).toBe('30 s')
+    expect(runDuration(run, 5_000_000)).toBe('')
+  })
+
+  it('puts a run in flight first, and stands in for one the host does not list yet', () => {
+    const done = { id: 'a', title: '', hasChat: true, at: 5, endedAt: 6, result: 'done' as const }
+    const live = { id: 'b', title: '', hasChat: true, at: 1, endedAt: null, result: 'running' as const }
+
+    expect(runHistory([done, live], { id: 'j', running: true }, 9).map(item => item.id)).toEqual(['b', 'a'])
+    expect(runHistory([done], { id: 'j', running: true }, 9)[0]).toMatchObject({ id: 'now:j', result: 'running', hasChat: false })
+    expect(runHistory([done], { id: 'j', running: false }, 9)).toEqual([done])
+  })
 })
 
 describe('runs, delivery and templates of a schedule', () => {

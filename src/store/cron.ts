@@ -115,8 +115,9 @@ export async function loadRunText(schedule: Schedule, run: ScheduleRun): Promise
   return (await api().request<{ text?: string }>({ path: `/api/fs/read-text?path=${encodeURIComponent(path)}` })).text ?? ''
 }
 
-export async function loadRuns(schedule: Schedule): Promise<ScheduleRun[]> {
-  return scheduleRuns(await jobRequest(schedule, '/runs?limit=10', 'GET'))
+/** The last runs of a schedule, newest first. The host gives at most 100. */
+export async function loadRuns(schedule: Schedule, limit = 10): Promise<ScheduleRun[]> {
+  return scheduleRuns(await jobRequest(schedule, `/runs?limit=${limit}`, 'GET'))
 }
 
 export function clearSchedules(): void {

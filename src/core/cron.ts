@@ -316,6 +316,12 @@ export function blueprintMissing(blueprint: Blueprint, values: Readonly<Record<s
   return blueprint.fields.find(field => !field.optional && !(values[field.name] ?? '').trim()) ?? null
 }
 
+/**
+ * How a run ended. `ended` is a run the host gives no verdict for (an older
+ * run): it stopped, and the phone does not claim it went well.
+ */
+export type RunResult = 'running' | 'done' | 'failed' | 'stopped' | 'missed' | 'ended'
+
 export interface ScheduleRun {
   id: string
   title: string
@@ -323,16 +329,93 @@ export interface ScheduleRun {
   hasChat: boolean
   /** Unix milliseconds. */
   at: number
+  /** Unix milliseconds. Null while it runs or when the host does not say. */
+  endedAt: number | null
+  result: RunResult
 }
 
+/** The verdicts of the host's run ledger, in its words. */
+const OUTCOMES: Record<string, RunResult> = { completed: 'done', failed: 'failed', cancelled: 'stopped', missed: 'missed' }
+
+interface WireRun {
+  id?: unknown
+  title?: unknown
+  preview?: unknown
+  started_at?: unknown
+  ended_at?: unknown
+  is_active?: unknown
+  execution_outcome?: { status?: unknown } | null
+}
+
+/**
+ * The runs of a schedule, newest first, as `GET /api/cron/jobs/{id}/runs`
+ * gives them. An agent run is a conversation of the host (source "cron"):
+ * its id is the id of that conversation. A run with no agent is a file, with
+ * an id that starts with `cron_output:`. The verdict is in
+ * `execution_outcome` on a run the ledger knows; a run with no conversation
+ * has it at the start of its title ("FAILED · the reason").
+ */
 export function scheduleRuns(result: unknown): ScheduleRun[] {
   const runs = (result as { runs?: unknown } | null)?.runs
+  const seconds = (value: unknown) => (typeof value === 'number' && value > 0 ? value * 1000 : null)
 
   return Array.isArray(runs)
-    ? runs.flatMap((run: { id?: unknown; title?: unknown; preview?: unknown; started_at?: unknown }) =>
-        typeof run?.id === 'string'
-          ? [{ id: run.id, hasChat: !run.id.startsWith(RUN_FILE_PREFIX), title: readableDates((text(run.title) || text(run.preview)).replace(/[#*]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 200)), at: typeof run.started_at === 'number' ? run.started_at * 1000 : 0 }]
-          : []
-      )
+    ? (runs as WireRun[]).flatMap(run => {
+        if (typeof run?.id !== 'string') {
+          return []
+        }
+
+        const raw = (text(run.title) || text(run.preview)).trim()
+        const prefix = /^(COMPLETED|FAILED|CANCELLED|MISSED) · /.exec(raw)
+        const status = text(run.execution_outcome?.status) || prefix?.[1].toLowerCase() || ''
+        const endedAt = seconds(run.ended_at)
+        const result: RunResult = run.is_active === true ? 'running' : (OUTCOMES[status] ?? 'ended')
+
+        return [
+          {
+            id: run.id,
+            hasChat: !run.id.startsWith(RUN_FILE_PREFIX),
+            title: readableDates((prefix ? raw.slice(prefix[0].length) : raw).replace(/[#*]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 200)),
+            at: seconds(run.started_at) ?? 0,
+            endedAt: result === 'running' ? null : endedAt,
+            result
+          }
+        ]
+      })
     : []
+}
+
+export const RUN_RESULT_WORDS: Record<RunResult, string> = { running: 'Running', done: 'Done', failed: 'Failed', stopped: 'Stopped', missed: 'Missed', ended: 'Ended' }
+
+/** "45 s", "3 min", "1 h 5 min". How long a run took, or has run so far. Empty when the host does not say. */
+export function runDuration(run: Pick<ScheduleRun, 'at' | 'endedAt' | 'result'>, now: number): string {
+  const end = run.result === 'running' ? now : run.endedAt
+
+  if (!run.at || !end || end - run.at < 1000) {
+    return ''
+  }
+
+  const total = Math.round((end - run.at) / 1000)
+
+  if (total < 60) {
+    return `${total} s`
+  }
+
+  const minutes = Math.round(total / 60)
+
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`
+}
+
+/**
+ * The history the screen shows: a run in flight first. When the host says
+ * the schedule runs but lists no run in flight yet (a script, or a run that
+ * has not written its conversation), a row stands for it, with nothing to
+ * open.
+ */
+export function runHistory(runs: readonly ScheduleRun[], schedule: Pick<Schedule, 'id' | 'running'>, now: number): ScheduleRun[] {
+  const running = runs.filter(run => run.result === 'running')
+  const rest = runs.filter(run => run.result !== 'running')
+  const stand: ScheduleRun[] = schedule.running && !running.length ? [{ id: `now:${schedule.id}`, title: 'Running now', hasChat: false, at: now, endedAt: null, result: 'running' }] : []
+
+  return [...stand, ...running, ...rest]
 }
