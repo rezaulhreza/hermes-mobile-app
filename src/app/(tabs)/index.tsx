@@ -155,22 +155,24 @@ export default function Chats() {
   // A tap on a notification with no chat to open asks for the panel: `/?inbox=1`.
   const { inbox: asked } = useLocalSearchParams<{ inbox?: string }>()
 
-  const [answered, setAnswered] = useState<string | undefined>(undefined)
+  // The panel leaves with the screen (see InboxPanel), so the bell is ready again when the user comes back.
+  useFocusEffect(useCallback(() => () => setInbox(false), []))
 
-  if (asked !== answered) {
-    setAnswered(asked)
+  // iOS shows the panel only from a screen that is on view: it opens once the tab has come in. The ask is read once.
+  useFocusEffect(
+    useCallback(() => {
+      if (!asked) {
+        return
+      }
 
-    if (asked) {
-      setInbox(true)
-    }
-  }
+      const timer = setTimeout(() => {
+        setInbox(true)
+        router.setParams({ inbox: undefined })
+      }, 350)
 
-  // The ask is read once: a later return to the tab does not open the panel again.
-  useEffect(() => {
-    if (asked) {
-      router.setParams({ inbox: undefined })
-    }
-  }, [asked])
+      return () => clearTimeout(timer)
+    }, [asked])
+  )
 
   const searching = Boolean(query.trim())
   const narrowed = Boolean(searching || source || project || view === 'archived')

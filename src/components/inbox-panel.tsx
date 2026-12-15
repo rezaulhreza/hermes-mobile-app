@@ -1,7 +1,7 @@
 import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
-import { router } from 'expo-router'
-import { useEffect, useMemo, useState } from 'react'
+import { router, useFocusEffect } from 'expo-router'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler'
 import Animated, {
@@ -107,6 +107,17 @@ export function InboxPanel({ visible, onClose }: { visible: boolean; onClose: ()
   const sheet = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - drop.value) * -sheetHeight * 1.04 + Math.min(0, drag.value) }] }))
   const scrim = useAnimatedStyle(() => ({ opacity: drop.value }))
 
+  // A screen that loses the focus is frozen: a panel still drawn on it would stay over the next screen.
+  // So the panel leaves at once, with no motion, when the user goes elsewhere.
+  useFocusEffect(useCallback(() => () => setMounted(false), []))
+
+  /** Close at once, then go: the frozen home must not keep the panel up over the chat. */
+  const leave = (go: () => void) => {
+    setMounted(false)
+    onClose()
+    setTimeout(go, 60)
+  }
+
   if (!mounted) {
     return null
   }
@@ -118,7 +129,7 @@ export function InboxPanel({ visible, onClose }: { visible: boolean; onClose: ()
           <Pressable accessibilityLabel="Close the notifications" accessibilityRole="button" onPress={onClose} style={styles.fill} />
         </Animated.View>
         <Animated.View accessibilityViewIsModal style={[styles.sheet, { height: sheetHeight, backgroundColor: t.bg, paddingTop: insets.top + space.md }, sheet]}>
-          <Panel onClose={onClose} t={t} />
+          <Panel leave={leave} onClose={onClose} t={t} />
           <GestureDetector gesture={pull}>
             <View accessibilityElementsHidden style={styles.handleZone}>
               <View style={[styles.handle, { backgroundColor: t.line }]} />
@@ -130,7 +141,7 @@ export function InboxPanel({ visible, onClose }: { visible: boolean; onClose: ()
   )
 }
 
-function Panel({ onClose, t }: { onClose: () => void; t: Palette }) {
+function Panel({ onClose, leave, t }: { onClose: () => void; leave: (go: () => void) => void; t: Palette }) {
   const requests = useStore($requests)
   const schedules = useStore($schedules)
   const rows = useStore($sessions)
@@ -151,14 +162,14 @@ function Panel({ onClose, t }: { onClose: () => void; t: Palette }) {
   const owners = useMemo(() => Object.values(conversations).map(item => ({ sessionId: item.sessionId, storedId: item.storedId, profile: item.profile })), [conversations])
 
   const go = (item: InboxItem) => {
-    tap()
-    onClose()
+    const target = item.target
 
-    if ('routine' in item.target) {
-      router.navigate({ pathname: '/routines', params: { open: item.target.routine } })
-    } else {
-      openChat({ id: item.target.chat.id, title: item.target.chat.title, profile: item.target.chat.profile })
-    }
+    tap()
+    leave(() =>
+      'routine' in target
+        ? router.navigate({ pathname: '/routines', params: { open: target.routine } })
+        : openChat({ id: target.chat.id, title: target.chat.title, profile: target.chat.profile })
+    )
   }
 
   let section = 0

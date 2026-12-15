@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
-import { useFocusEffect, useLocalSearchParams } from 'expo-router'
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
 import { useCallback, useEffect, useState } from 'react'
 import { ActivityIndicator, Alert, type LayoutChangeEvent, Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native'
 import Animated, { Easing, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSpring, withTiming } from 'react-native-reanimated'
@@ -46,16 +46,6 @@ export default function Routines() {
   const [running, setRunning] = useState<string | null>(null)
   const open = schedules?.find(schedule => keyOf(schedule) === openKey || schedule.id === openKey)
 
-  const [opened, setOpened] = useState<string | undefined>(undefined)
-
-  if (params.open !== opened) {
-    setOpened(params.open)
-
-    if (params.open) {
-      setOpenKey(params.open)
-    }
-  }
-
   const load = useCallback(() => loadSchedules().then(() => setFailure(null), error => setFailure(faultWords(error))), [])
 
   useFocusEffect(
@@ -64,6 +54,24 @@ export default function Routines() {
         void load()
       }
     }, [linkState, load])
+  )
+
+  // iOS shows a sheet only from a screen that is on view: the routine a link names opens once the tab has come in.
+  const asked = params.open
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!asked) {
+        return
+      }
+
+      const timer = setTimeout(() => {
+        setOpenKey(asked)
+        router.setParams({ open: undefined })
+      }, 350)
+
+      return () => clearTimeout(timer)
+    }, [asked])
   )
 
   // "Next in 5 min" and the mark of now must stay true while the screen is open.
