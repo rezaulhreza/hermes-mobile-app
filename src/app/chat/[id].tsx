@@ -161,6 +161,9 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
       if (sessionId) {
         tap()
         void sendDraft(sessionId, text).then(apply)
+      } else {
+        // A new chat has no session yet. Keep the words in the field for the send button.
+        setDraft(current => (current.trim() ? `${current.trimEnd()} ${text}` : text))
       }
     },
     onFault: say
@@ -685,8 +688,9 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
                 <Text style={[type.label, { color: t.ink }]}>Steer</Text>
               </Pressable>
             ) : null}
-            {sessionId && linkState === 'open' ? (
-              // The microphone stays, with or without words in the field: a dictation goes after what is written.
+            {linkState === 'open' ? (
+              // The microphone stays, with or without words in the field, and in a new chat
+              // before its session exists: a dictation does not need a session.
               call ? (
                 // Live voice has the microphone: the same button turns it off and on.
                 <IconButton icon={callMuted ? 'mic-off' : 'mic'} label={callMuted ? 'Turn the microphone on' : 'Mute'} onPress={() => setCallMuted(!callMuted)} />
