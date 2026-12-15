@@ -12,6 +12,7 @@ import { BotFace } from '@/components/bot-face'
 import { BotAvatar, BotSheet } from '@/components/bot-sheet'
 import { BotThread, Chevron, FoldRow, HEAD_FACE, HeadButton, UnreadCount } from '@/components/bot-thread'
 import { ChannelSheet, FilterButton, ProfileSheet, ProjectSheet } from '@/components/channel-filter'
+import { InboxPanel } from '@/components/inbox-panel'
 import { SessionActionsSheet } from '@/components/session-actions'
 import { Button, type IconName, Notice } from '@/components/ui'
 import { WorkingMark } from '@/components/working-mark'
@@ -20,13 +21,14 @@ import { defaultLook } from '@/core/avatars'
 import { type Bot, botOfBotChat, type Room } from '@/core/bots'
 import { faultWords, previewLine, relativeTime } from '@/core/format'
 import { BOT_STATE_LABEL, botThreads, type BotThread as Thread, moreWords, openThreads, shownChats, THREAD_FIRST, THREAD_STEP, threadLine, toggledThreads } from '@/core/home'
+import { bellCount } from '@/core/inbox'
 import { listPaneWidth } from '@/core/layout'
-import { requestSummary } from '@/core/requests'
 import { channel, filterSessions, type LiveState, rowProfile, type SearchHit, sessionLine, type SessionRow as Row, sessionTitle, snippetParts, workWords } from '@/core/sessions'
 import { linkProblem } from '@/core/workspaces'
 import { tap } from '@/native/haptics'
 import { $botRead, $bots, $defaultBot, $rooms, loadBots } from '@/store/bots'
 import { createConversation, openBotChat } from '@/store/chat'
+import { $schedules } from '@/store/cron'
 import { $linkError, $linkState, type LinkState } from '@/store/link'
 import { $pane, closePane, openChat, useWide } from '@/store/pane'
 import { $preferences, setPreference } from '@/store/preferences'
@@ -146,6 +148,10 @@ export default function Chats() {
   const [shown, setShown] = useState<Record<string, number>>({})
   // The search field and the filters show under the header after a tap on the search button.
   const [finding, setFinding] = useState(false)
+  // The notification panel, and the count on its bell: requests that wait and routines that failed.
+  const [inbox, setInbox] = useState(false)
+  const schedules = useStore($schedules)
+  const bell = bellCount(requests, schedules)
 
   const searching = Boolean(query.trim())
   const narrowed = Boolean(searching || source || project || view === 'archived')
@@ -228,6 +234,14 @@ export default function Chats() {
           </Text>
         </View>
         <RoundButton icon="search" label={findingShown ? 'Hide the search' : 'Search conversations'} on={findingShown} onPress={() => setFinding(!finding)} t={t} />
+        <RoundButton
+          badge={bell}
+          icon="bell"
+          label={bell ? `Notifications, ${bell} ${bell === 1 ? 'needs' : 'need'} you` : 'Notifications'}
+          on={inbox}
+          onPress={() => (tap(), setInbox(true))}
+          t={t}
+        />
         <RoundButton disabled={linkState !== 'open' || starting} icon="plus" inverse label="New chat" onPress={() => void startChat()} t={t} />
       </View>
 
@@ -238,19 +252,6 @@ export default function Chats() {
         </View>
       ) : null}
 
-      {requests.length ? (
-        <Pressable accessibilityRole="button" onPress={() => router.navigate('/activity')} style={[styles.needs, { backgroundColor: t.paper, borderColor: t.line }]}>
-          <View style={[styles.count, { backgroundColor: t.inverse }]}>
-            <Text style={[type.label, { color: t.onInverse }]}>{requests.length}</Text>
-          </View>
-          <View style={styles.fill}>
-            <Text style={[type.label, { color: t.ink }]}>Needs you</Text>
-            <Text numberOfLines={1} style={[type.small, { color: t.muted }]}>
-              {requestSummary(requests[0])}
-            </Text>
-          </View>
-        </Pressable>
-      ) : null}
 
       {findingShown ? (
         <Animated.View entering={FadeInUp.duration(220)} exiting={FadeOutUp.duration(160)} style={styles.finding}>
@@ -504,6 +505,7 @@ export default function Chats() {
           row={acting}
           shownTitle={actingBot?.title}
         />
+        <InboxPanel onClose={() => setInbox(false)} visible={inbox} />
         {detailBot ? <BotSheet bot={detailBot} onClose={() => setDetail(null)} onTalk={() => (setDetail(null), void openBotChat(detailBot).catch(say))} /> : null}
       </SafeAreaView>
       {wide ? (

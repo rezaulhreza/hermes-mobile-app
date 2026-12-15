@@ -13,6 +13,7 @@ import { clearConversations } from '@/store/chat'
 import { clearCatalog } from '@/store/commands'
 import { clearSchedules, restoreSchedules } from '@/store/cron'
 import { clearHostSettings } from '@/store/host-settings'
+import { clearFinished } from '@/store/inbox'
 import { $linkState, closeLink, openLink, redialNow } from '@/store/link'
 import { refreshScreenHold } from '@/store/screen'
 import { loadPreferences } from '@/store/preferences'
@@ -63,6 +64,7 @@ export default function RootLayout() {
     clearProviders()
     clearPush()
     clearHostSettings()
+    clearFinished()
 
     if (workspace) {
       // What the last run showed is on screen before the host answers.

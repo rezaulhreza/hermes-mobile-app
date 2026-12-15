@@ -9,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { BotFace } from '@/components/bot-face'
 import { BotAvatar } from '@/components/bot-sheet'
 import { NewScheduleSheet, ScheduleSheet, useDelivery } from '@/components/schedule-sheets'
+import { Sweep } from '@/components/sweep'
 import { Button, Notice } from '@/components/ui'
 import { defaultLook } from '@/core/avatars'
 import type { Schedule } from '@/core/cron'
@@ -305,27 +306,6 @@ function Ring({ t }: { t: Palette }) {
   return reduce ? null : <Animated.View pointerEvents="none" style={[styles.ring, { backgroundColor: t.accentFill }, style]} />
 }
 
-/** A bar with a lime light that runs across it: the routine runs now. */
-function Sweep({ t }: { t: Palette }) {
-  const reduce = useReducedMotion()
-  const run = useSharedValue(0)
-  const [width, setWidth] = useState(0)
-
-  useEffect(() => {
-    if (!reduce) {
-      run.value = withRepeat(withTiming(1, { duration: 1600, easing: Easing.bezier(0.45, 0, 0.55, 1) }), -1, false)
-    }
-  }, [reduce, run])
-
-  const style = useAnimatedStyle(() => ({ transform: [{ translateX: -width * 0.4 + run.value * width * 1.4 }] }))
-
-  return (
-    <View onLayout={event => setWidth(event.nativeEvent.layout.width)} style={[styles.sweepTrack, { backgroundColor: t.soft }]}>
-      <Animated.View style={[styles.sweep, { backgroundColor: t.accentFill }, reduce ? styles.sweepStill : style]} />
-    </View>
-  )
-}
-
 /** An on and off switch with a knob that springs across. */
 function Toggle({ on, onChange, label, t }: { on: boolean; onChange: (on: boolean) => void; label: string; t: Palette }) {
   const place = useSharedValue(on ? 1 : 0)
@@ -379,9 +359,6 @@ const styles = StyleSheet.create({
   line: { lineHeight: 18 },
   deliver: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 2 },
   deliverText: { flex: 1, fontSize: 12 },
-  sweepTrack: { height: 4, marginTop: space.xs + 2, borderRadius: 2, overflow: 'hidden' },
-  sweep: { width: '40%', height: 4, borderRadius: 2 },
-  sweepStill: { width: '100%', opacity: 0.6 },
   actions: { flexDirection: 'row', gap: space.sm, paddingTop: 6 },
   pill: { minHeight: 36, minWidth: 96, paddingHorizontal: 14, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   pillText: { fontSize: 13, fontWeight: '600' },
