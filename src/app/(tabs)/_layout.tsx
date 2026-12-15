@@ -8,7 +8,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { IconName } from '@/components/ui'
 import { listPaneWidth } from '@/core/layout'
 import { useWide } from '@/store/pane'
-import { $requests } from '@/store/requests'
 import { $workspaces, $workspacesLoaded } from '@/store/workspaces'
 import { radius, space } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
@@ -18,8 +17,6 @@ type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>
 const TABS: Record<string, { label: string; icon: IconName }> = {
   index: { label: 'Chats', icon: 'message-circle' },
   routines: { label: 'Routines', icon: 'clock' },
-  bots: { label: 'Bots', icon: 'users' },
-  activity: { label: 'Activity', icon: 'activity' },
   workspace: { label: 'Workspace', icon: 'folder' },
   settings: { label: 'More', icon: 'settings' }
 }
@@ -49,7 +46,6 @@ export default function TabsLayout() {
 function FloatingTabBar({ state, navigation }: TabBarProps) {
   const t = useTheme()
   const insets = useSafeAreaInsets()
-  const waiting = useStore($requests).length
   const { width } = useWindowDimensions()
   // On a wide screen the Chats tab has a chat open on the right: the bar stays under the list.
   const beside = useWide() && state.routes[state.index]?.name === 'index'
@@ -82,14 +78,7 @@ function FloatingTabBar({ state, navigation }: TabBarProps) {
               }}
               style={styles.tab}
             >
-              <View>
-                <Feather color={colour} name={tab.icon} size={20} />
-                {route.name === 'activity' && waiting > 0 ? (
-                  <View style={[styles.badge, { backgroundColor: t.inverse }]}>
-                    <Text style={[styles.badgeText, { color: t.onInverse }]}>{waiting}</Text>
-                  </View>
-                ) : null}
-              </View>
+              <Feather color={colour} name={tab.icon} size={20} />
               <Text numberOfLines={1} style={[styles.label, { color: colour }, focused && styles.labelOn]}>
                 {tab.label}
               </Text>
@@ -129,17 +118,5 @@ const styles = StyleSheet.create({
   tab: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', gap: 3, borderRadius: radius.lg },
   label: { fontSize: 11, fontWeight: '600' },
   labelOn: { fontWeight: '700' },
-  mark: { position: 'absolute', bottom: 2, width: 18, height: 4, borderRadius: 2 },
-  badge: {
-    position: 'absolute',
-    top: -6,
-    right: -10,
-    minWidth: 16,
-    height: 16,
-    paddingHorizontal: 4,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  badgeText: { fontSize: 10, fontWeight: '700' }
+  mark: { position: 'absolute', bottom: 2, width: 18, height: 4, borderRadius: 2 }
 })

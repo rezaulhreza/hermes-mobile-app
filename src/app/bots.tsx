@@ -25,13 +25,13 @@ import { radius, space, TOUCH, type } from '@/theme/tokens'
 import { usePull } from '@/theme/use-pull'
 import { useTheme } from '@/theme/use-theme'
 
-import { TAB_BAR_CLEARANCE } from './_layout'
-
 const say = (error: unknown) => Alert.alert('That did not work', error instanceof Error ? error.message : String(error))
 
 /**
  * The bots of this Hermes: each one an agent with its own role. A tap opens
  * the one long conversation with that bot. A long press opens what it is.
+ * The Chats home groups the chats by bot; this screen, behind More, keeps
+ * what the home does not: sections, pinned bots, group chats and a new bot.
  */
 export default function Bots() {
   const t = useTheme()
@@ -113,15 +113,14 @@ export default function Bots() {
   }
 
   return (
-    <SafeAreaView edges={['top']} style={[styles.fill, { backgroundColor: t.bg }]}>
+    <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={[styles.fill, { backgroundColor: t.bg }]}>
       <View style={styles.top}>
+        <IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />
         <View style={styles.fill}>
           <Text style={[type.small, { color: t.muted }]}>{bots ? `${bots.length} ${bots.length === 1 ? 'bot' : 'bots'}` : ' '}</Text>
           <Text style={[type.title, { color: t.ink }]}>Bots</Text>
         </View>
         {roomsWritable ? <IconButton icon="users" label="New group chat" onPress={() => setGrouping(true)} /> : null}
-        <IconButton icon="columns" label="Board" onPress={() => router.push('/kanban')} />
-        <IconButton icon="clock" label="Routines" onPress={() => router.push('/routines')} />
         <IconButton disabled={!bots} filled icon="plus" label="Add a bot" onPress={() => setAdding(true)} />
       </View>
 
@@ -496,7 +495,7 @@ const styles = StyleSheet.create({
   unread: { position: 'absolute', top: -3, right: -3, width: 14, height: 14, borderRadius: 7, borderWidth: 2 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   top: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.xs },
-  content: { padding: space.lg, paddingTop: space.sm, paddingBottom: TAB_BAR_CLEARANCE, maxWidth: 760, width: '100%', alignSelf: 'center' },
+  content: { padding: space.lg, paddingTop: space.sm, paddingBottom: space.xl, maxWidth: 760, width: '100%', alignSelf: 'center' },
   search: { minHeight: TOUCH, paddingHorizontal: space.md, borderRadius: radius.md, marginBottom: space.sm },
   chip: { paddingHorizontal: space.sm, paddingVertical: 3, borderRadius: radius.pill },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderBottomWidth: StyleSheet.hairlineWidth },

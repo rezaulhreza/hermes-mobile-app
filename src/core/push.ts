@@ -67,8 +67,8 @@ export function isStoredSessionId(id: string): boolean {
   return /^\d{8}_\d{6}_[0-9a-f]+$/i.test(id)
 }
 
-/** Where the inbox of waiting requests is. */
-export const INBOX_ROUTE = '/activity'
+/** Where the inbox of waiting requests is: the notification panel of the Chats home. */
+export const INBOX_ROUTE = '/?inbox=1'
 
 /**
  * The exact place a tap on a notification opens: the conversation that

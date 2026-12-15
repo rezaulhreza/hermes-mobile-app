@@ -285,7 +285,7 @@ export default function RoomScreen() {
               <View style={[styles.foot, { backgroundColor: t.soft }]}>
                 <Feather color={t.muted} name="monitor" size={16} />
                 <Text style={[type.small, styles.fill, { color: t.muted }]}>
-                  This host takes no message for a group chat from a phone: it needs the group-rooms plugin. Write in the desktop app, or open one bot on the Bots tab.
+                  This host takes no message for a group chat from a phone: it needs the group-rooms plugin. Write in the desktop app, or open one bot on the Chats home.
                 </Text>
               </View>
             ) : null

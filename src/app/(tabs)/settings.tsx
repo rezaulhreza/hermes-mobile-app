@@ -67,11 +67,43 @@ export default function Settings() {
         <Text style={[type.small, styles.section, { color: t.muted }]}>For the agent</Text>
         <Card style={styles.card}>
           <Pressable
+            accessibilityHint="Every bot, its sections and group chats, and a new bot"
+            accessibilityLabel="Bots"
+            accessibilityRole="button"
+            onPress={() => router.push('/bots')}
+            style={({ pressed }) => [styles.row, pressed && { backgroundColor: t.soft }]}
+          >
+            <Feather color={t.muted} name="users" size={20} />
+            <View style={styles.fill}>
+              <Text style={[type.label, { color: t.ink }]}>Bots</Text>
+              <Text numberOfLines={1} style={[type.small, { color: t.muted }]}>
+                Every bot, its sections and group chats, and a new bot
+              </Text>
+            </View>
+            <Feather color={t.muted} name="chevron-right" size={20} />
+          </Pressable>
+          <Pressable
+            accessibilityHint="The tasks of the bots, in columns"
+            accessibilityLabel="Board"
+            accessibilityRole="button"
+            onPress={() => router.push('/kanban')}
+            style={({ pressed }) => [styles.row, { borderTopColor: t.line, borderTopWidth: StyleSheet.hairlineWidth }, pressed && { backgroundColor: t.soft }]}
+          >
+            <Feather color={t.muted} name="columns" size={20} />
+            <View style={styles.fill}>
+              <Text style={[type.label, { color: t.ink }]}>Board</Text>
+              <Text numberOfLines={1} style={[type.small, { color: t.muted }]}>
+                The tasks of the bots, in columns
+              </Text>
+            </View>
+            <Feather color={t.muted} name="chevron-right" size={20} />
+          </Pressable>
+          <Pressable
             accessibilityHint="The logins, cards and addresses Hermes may use in its own browser"
             accessibilityLabel="Logins and cards"
             accessibilityRole="button"
             onPress={() => router.push('/vault')}
-            style={({ pressed }) => [styles.row, pressed && { backgroundColor: t.soft }]}
+            style={({ pressed }) => [styles.row, { borderTopColor: t.line, borderTopWidth: StyleSheet.hairlineWidth }, pressed && { backgroundColor: t.soft }]}
           >
             <Feather color={t.muted} name="key" size={20} />
             <View style={styles.fill}>

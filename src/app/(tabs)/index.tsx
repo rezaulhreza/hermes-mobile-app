@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
-import { router, useFocusEffect } from 'expo-router'
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 // The plain swipeable, not the Reanimated one: with a hundred rows that one cost 2 MB a row.
 import Swipeable from 'react-native-gesture-handler/Swipeable'
@@ -152,6 +152,25 @@ export default function Chats() {
   const [inbox, setInbox] = useState(false)
   const schedules = useStore($schedules)
   const bell = bellCount(requests, schedules)
+  // A tap on a notification with no chat to open asks for the panel: `/?inbox=1`.
+  const { inbox: asked } = useLocalSearchParams<{ inbox?: string }>()
+
+  const [answered, setAnswered] = useState<string | undefined>(undefined)
+
+  if (asked !== answered) {
+    setAnswered(asked)
+
+    if (asked) {
+      setInbox(true)
+    }
+  }
+
+  // The ask is read once: a later return to the tab does not open the panel again.
+  useEffect(() => {
+    if (asked) {
+      router.setParams({ inbox: undefined })
+    }
+  }, [asked])
 
   const searching = Boolean(query.trim())
   const narrowed = Boolean(searching || source || project || view === 'archived')

@@ -453,7 +453,7 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.fill, { backgroundColor: t.bg }]}>
       <View style={[styles.header, { borderBottomColor: t.line }]}>
         {embedded ? null : <IconButton icon="chevron-left" label="Back" onPress={leave} />}
-        {/* The bot of the chat, the main bot included: its picture, as on the Bots tab. */}
+        {/* The bot of the chat, the main bot included: its picture, as on the Chats home. */}
         {headBot ? <BotAvatar bot={headBot} size={34} t={t} /> : null}
         <View style={styles.headText}>
           <Pressable
