@@ -681,24 +681,22 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
                 <Text style={[type.label, { color: t.ink }]}>Steer</Text>
               </Pressable>
             ) : null}
-            {!hasContent && sessionId && linkState === 'open' ? (
-              <>
-                {call ? (
-                  // Live voice has the microphone: the same button turns it off and on.
-                  <IconButton icon={callMuted ? 'mic-off' : 'mic'} label={callMuted ? 'Turn the microphone on' : 'Mute'} onPress={() => setCallMuted(!callMuted)} />
-                ) : (
-                  <DictationButton onPress={() => dictation.speak()} state={dictation.state} />
-                )}
-                {call ? null : dictation.running ? (
-                  <SendSpokenButton onPress={() => dictation.speak(true)} />
-                ) : (
-                  <IconButton icon="waveform" label="Start Live voice" onPress={() => startCall(sessionId).catch(say)} />
-                )}
-              </>
+            {sessionId && linkState === 'open' ? (
+              // The microphone stays, with or without words in the field: a dictation goes after what is written.
+              call ? (
+                // Live voice has the microphone: the same button turns it off and on.
+                <IconButton icon={callMuted ? 'mic-off' : 'mic'} label={callMuted ? 'Turn the microphone on' : 'Mute'} onPress={() => setCallMuted(!callMuted)} />
+              ) : (
+                <DictationButton onPress={() => dictation.speak()} state={dictation.state} />
+              )
             ) : null}
             {running && !hasContent ? (
               <IconButton icon="square" label="Stop" onPress={() => sessionId && void stopTurn(sessionId)} />
-            ) : !hasContent && sessionId && linkState === 'open' ? null : (
+            ) : !call && dictation.running ? (
+              <SendSpokenButton onPress={() => dictation.speak(true)} />
+            ) : !hasContent && sessionId && linkState === 'open' ? (
+              call ? null : <IconButton icon="waveform" label="Start Live voice" onPress={() => startCall(sessionId).catch(say)} />
+            ) : (
               <IconButton
                 disabled={!canSend}
                 filled

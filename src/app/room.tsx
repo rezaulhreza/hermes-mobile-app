@@ -440,9 +440,9 @@ export default function RoomScreen() {
             >
               <MentionText parts={roomMentionParts(draft, targets)} typed />
             </TextInput>
-            {/* An empty field: the microphone. While a dictation runs, the same button ends it. */}
-            {draft.trim() || staged.length ? null : <DictationButton onPress={() => dictation.speak()} state={dictation.state} />}
-            {dictation.running && !draft.trim() ? (
+            {/* The microphone stays, with or without words in the field: a dictation goes after what is written. While a dictation runs, the same button ends it. */}
+            <DictationButton onPress={() => dictation.speak()} state={dictation.state} />
+            {dictation.running ? (
               <SendSpokenButton onPress={() => dictation.speak(true)} />
             ) : working && !draft.trim() && !staged.length ? (
               <IconButton icon="square" label="Stop the bots" onPress={() => void stopRoom(id).catch(error => setFault(faultWords(error)))} />
