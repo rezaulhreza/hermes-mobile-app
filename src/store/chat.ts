@@ -62,6 +62,8 @@ export interface Conversation {
   title: string
   info: SessionLiveInfo
   transcript: Transcript
+  /** The execution generation of the turn the host owns now. Steering needs it on a canonical host. */
+  generation?: number
   /** The bot the conversation belongs to. The REST routes find its rows only with it. */
   profile?: string
   /** How far back the rows on screen go. Absent when the whole history is there. */
@@ -118,7 +120,7 @@ export async function openBotChat(bot: Pick<Bot, 'name' | 'title' | 'chatId'>): 
 
 /** Start a new conversation. With a `profile` it is a conversation with that bot. With a `cwd` the agent works in that folder of the host. */
 export async function createConversation(profile?: string, cwd?: string): Promise<Conversation> {
-  const result = await rpc<SessionCreateResult>('session.create', {
+  const result = await rpc<SessionCreateResult & { execution_generation?: number }>('session.create', {
     source: SESSION_SOURCE,
     ...(profile ? { profile } : {}),
     ...(cwd ? { cwd, cwd_explicit: true } : {})
@@ -128,7 +130,8 @@ export async function createConversation(profile?: string, cwd?: string): Promis
     storedId: result.stored_session_id || result.session_id,
     title: result.info?.title ?? '',
     info: result.info ?? {},
-    transcript: EMPTY_TRANSCRIPT
+    transcript: EMPTY_TRANSCRIPT,
+    ...(typeof result.execution_generation === 'number' ? { generation: result.execution_generation } : {})
   }
 
   $conversations.setKey(conversation.sessionId, conversation)
@@ -183,16 +186,19 @@ export async function resumeConversation(storedId: string, title = '', profile?:
     resumeSession({ session_id: storedId, source: SESSION_SOURCE, defer_history: true, ...scope }),
     historyPage(storedId, 0, profile).catch(() => null)
   ])
+  const messageCount = result.messages?.length ?? 0
   const rows = page?.messages
   let whole: SessionResumeResult | null = null
 
-  if (result.messages?.length) {
+  if (messageCount) {
     // This host does not defer: its answer is the whole history.
     whole = result
   } else if (!rows) {
     whole = await resumeSession({ session_id: storedId, source: SESSION_SOURCE, ...scope })
   }
 
+  const opened = whole ?? result
+  const generation = (opened as SessionResumeResult & { execution_generation?: number }).execution_generation
   const messages = whole ? (whole.messages ?? []) : pageMessages(rows ?? [])
 
   $conversations.setKey(result.session_id, {
@@ -201,6 +207,7 @@ export async function resumeConversation(storedId: string, title = '', profile?:
     title: result.info?.title ?? title,
     info: result.info ?? {},
     transcript: transcriptFromHistory(messages, Boolean(result.running), result.queued?.user),
+    ...(typeof generation === 'number' ? { generation } : {}),
     ...scope,
     ...(whole || !rows ? {} : { history: { offset: rows.length, oldestId: oldestRowId(rows), more: rows.length >= HISTORY_PAGE, loading: false } })
   })
@@ -387,9 +394,18 @@ async function steerTurn(sessionId: string, text: string): Promise<void> {
   let accepted = false
 
   try {
-    const result = await rpc<SessionCorrectionResult>('session.steer', { session_id: sessionId, text: forAgent(sessionId, text) })
+    const generation = $conversations.get()[sessionId]?.generation
+    const result = await rpc<SessionCorrectionResult & { execution_generation?: number }>('session.steer', {
+      session_id: sessionId,
+      text: forAgent(sessionId, text),
+      ...(typeof generation === 'number' ? { execution_generation: generation } : {})
+    })
 
     accepted = result?.status === 'queued'
+
+    if (typeof result?.execution_generation === 'number') {
+      patch(sessionId, c => ({ ...c, generation: result.execution_generation }))
+    }
   } catch {
     // An agent that cannot steer answers with an error. The queue still works.
   }
@@ -875,6 +891,11 @@ onGatewayEvent(event => {
 
   if (!sessionId) {
     return
+  }
+
+  // The host stamps every event of the current turn with its generation: keep it, so steering names the live turn.
+  if (typeof event.execution_generation === 'number') {
+    patch(sessionId, c => ({ ...c, generation: event.execution_generation }))
   }
 
   if (event.type === 'session.title') {
