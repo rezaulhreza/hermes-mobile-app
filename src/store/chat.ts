@@ -464,6 +464,9 @@ async function steerTurn(sessionId: string, text: string): Promise<void> {
   }
 
   if (!accepted) {
+    // Do not hide a refused steer: the message waits in the queue until this turn ends.
+    note(sessionId, 'Steer did not join the turn. The message waits in the queue.', 'error')
+
     return submitPrompt(sessionId, text)
   }
 
