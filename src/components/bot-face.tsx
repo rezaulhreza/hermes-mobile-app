@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { StyleSheet, View } from 'react-native'
-import Animated, { useAnimatedProps, useAnimatedStyle, useFrameCallback, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
+import Animated, { cancelAnimation, Easing, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated'
 import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg'
 
 import { isDarkColour, type Look, paint } from '@/core/avatars'
@@ -8,6 +8,9 @@ import { blendPose, faceOffset, type FaceMood, facePose, isBusyMood } from '@/co
 
 const MovingEllipse = Animated.createAnimatedComponent(Ellipse)
 const MovingCircle = Animated.createAnimatedComponent(Circle)
+
+/** How long the moving face takes from its start pose to the far end and back. */
+const FACE_CLOCK_MS = 24_000
 
 /**
  * The drawn avatar of a bot: its shape in its colour, with two eyes. The
@@ -92,15 +95,18 @@ function MovingFace({ look, size, mood }: { look: Look; size: number; mood: Face
   const dotY = dotLine(look)
   const busy = isBusyMood(mood)
   const offset = faceOffset(look.color + look.shape)
-  const time = useSharedValue(offset)
+  // A clock on the UI thread. It runs forward and back, so the face moves with no jump at the end.
+  const clock = useSharedValue(0)
   const now = useSharedValue<FaceMood>(mood)
   const before = useSharedValue<FaceMood>(mood)
   // 1 when the face has the pose of its mood; from 0 after a change, so the change does not jump.
   const settled = useSharedValue(1)
 
-  useFrameCallback(frame => {
-    time.value = offset + frame.timeSinceFirstFrame / 1000
-  })
+  useEffect(() => {
+    clock.value = withRepeat(withTiming(1, { duration: FACE_CLOCK_MS, easing: Easing.linear }), -1, true)
+
+    return () => cancelAnimation(clock)
+  }, [clock])
 
   useEffect(() => {
     if (now.value !== mood) {
@@ -111,42 +117,50 @@ function MovingFace({ look, size, mood }: { look: Look; size: number; mood: Face
     }
   }, [mood, now, before, settled])
 
-  const pose = () => {
+  const poseAt = (time: number, current: FaceMood, previous: FaceMood, blend: number) => {
     'worklet'
 
-    const target = facePose(now.value, time.value)
+    const target = facePose(current, time)
 
-    return settled.value >= 1 ? target : blendPose(facePose(before.value, time.value), target, 1 - (1 - settled.value) ** 2)
+    return blend >= 1 ? target : blendPose(facePose(previous, time), target, 1 - (1 - blend) ** 2)
   }
 
+  // Reanimated 4 tracks a shared value only when the worklet reads it (not a helper it calls),
+  // so every style reads clock, now, before and settled in its own body.
   const head = useAnimatedStyle(() => {
-    const p = pose()
+    const p = poseAt(offset + clock.value * (FACE_CLOCK_MS / 1000), now.value, before.value, settled.value)
 
     return { transform: [{ rotate: `${p.tilt}deg` }, { scaleX: p.squash }] }
   })
   const left = useAnimatedProps(() => {
-    const p = pose()
+    const p = poseAt(offset + clock.value * (FACE_CLOCK_MS / 1000), now.value, before.value, settled.value)
 
     return { cx: 15.4 + p.gazeX, cy: eyeY + p.gazeY, ry: p.blink ? 0.35 : busy ? 2.6 : 2.3 }
   })
   const right = useAnimatedProps(() => {
-    const p = pose()
+    const p = poseAt(offset + clock.value * (FACE_CLOCK_MS / 1000), now.value, before.value, settled.value)
 
     return { cx: 24.6 + p.gazeX, cy: eyeY + p.gazeY, ry: p.blink ? 0.35 : busy ? 2.6 : 2.3 }
   })
   const leftLight = useAnimatedProps(() => {
-    const p = pose()
+    const p = poseAt(offset + clock.value * (FACE_CLOCK_MS / 1000), now.value, before.value, settled.value)
 
     return { cx: 14.8 + p.gazeX, cy: eyeY - 0.7 + p.gazeY, opacity: p.blink ? 0 : 1 }
   })
   const rightLight = useAnimatedProps(() => {
-    const p = pose()
+    const p = poseAt(offset + clock.value * (FACE_CLOCK_MS / 1000), now.value, before.value, settled.value)
 
     return { cx: 24 + p.gazeX, cy: eyeY - 0.7 + p.gazeY, opacity: p.blink ? 0 : 1 }
   })
-  const dot0 = useAnimatedProps(() => ({ opacity: pose().d0 }))
-  const dot1 = useAnimatedProps(() => ({ opacity: pose().d1 }))
-  const dot2 = useAnimatedProps(() => ({ opacity: pose().d2 }))
+  const dot0 = useAnimatedProps(() => ({
+    opacity: poseAt(offset + clock.value * (FACE_CLOCK_MS / 1000), now.value, before.value, settled.value).d0
+  }))
+  const dot1 = useAnimatedProps(() => ({
+    opacity: poseAt(offset + clock.value * (FACE_CLOCK_MS / 1000), now.value, before.value, settled.value).d1
+  }))
+  const dot2 = useAnimatedProps(() => ({
+    opacity: poseAt(offset + clock.value * (FACE_CLOCK_MS / 1000), now.value, before.value, settled.value).d2
+  }))
 
   return (
     <View style={{ width: size, height: size }}>
