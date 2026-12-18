@@ -11,8 +11,6 @@ import {
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   Share,
@@ -28,6 +26,7 @@ import { ReadAloud } from '@/components/read-aloud'
 import { SelectText } from '@/components/select-text'
 import { ArrivalRow } from '@/components/arrival'
 import { Composer, type ComposerHandle } from '@/components/composer/composer'
+import { KeyboardLift, useBottomGap } from '@/components/keyboard'
 import { useStableCallback } from '@/components/use-stable-callback'
 import { TeachSheet } from '@/components/teach-sheet'
 import { AttachmentViewer, type ViewerTarget } from '@/components/attachment-viewer'
@@ -156,6 +155,7 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
   const [awayFromEnd, setAwayFromEnd] = useState(false)
   const insets = useSafeAreaInsets()
   const keyboardOpen = useKeyboardOpen()
+  const gap = useBottomGap()
   const { height: windowHeight } = useWindowDimensions()
   const linkState = useStore($linkState)
   // Only this chat: a token in another chat must not draw this screen again.
@@ -452,7 +452,8 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
         storedId={params.id}
       />
 
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.fill}>
+      {/* The list and the dock rise with the keyboard together: the newest message stays just over the composer. */}
+      <KeyboardLift reserve={gap.reserve} style={styles.fill}>
         {failure ? (
           <Notice detail={failure} icon="alert-triangle" title="Could not open this conversation" />
         ) : !transcript ? (
@@ -572,10 +573,7 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
           </View>
         ) : null}
 
-        <View
-          // The keyboard covers the home indicator. Without it the composer sits just above the indicator.
-          style={{ marginBottom: keyboardOpen ? space.md : Math.max(insets.bottom - 10, space.md) }}
-        >
+        <View style={{ marginBottom: gap.resting }}>
           <Composer
             adding={adding}
             bots={bots}
@@ -596,7 +594,7 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
           />
         </View>
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardLift>
 
       {sessionId ? (
         <>
