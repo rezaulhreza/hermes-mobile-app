@@ -10,7 +10,7 @@ import { Markdown } from '@/components/markdown'
 import { ReadAloud } from '@/components/read-aloud'
 import { AttachmentViewer, type ViewerTarget } from '@/components/attachment-viewer'
 import { SentAttachments, StagedAttachment } from '@/components/attachments'
-import { DictationButton, DictationControls, DictationNotice, DictationText, useDictation } from '@/components/dictation'
+import { DictationControls, DictationNotice, DictationText, useDictation } from '@/components/dictation'
 import { MentionText } from '@/components/mention-text'
 import { RoomActivity } from '@/components/room-activity'
 import { RoomSettingsSheet } from '@/components/room-sheets'
@@ -230,7 +230,7 @@ export default function RoomScreen() {
       ref={field}
       style={[type.body, styles.input, { color: t.ink, backgroundColor: t.paper, borderColor: t.line }]}
     >
-      {dictation.parts ? <DictationText parts={dictation.parts} /> : <MentionText parts={roomMentionParts(draft, targets)} typed />}
+      {dictation.running ? <DictationText typed={dictation.typed} /> : <MentionText parts={roomMentionParts(draft, targets)} typed />}
     </TextInput>
   )
 
@@ -449,7 +449,7 @@ export default function RoomScreen() {
               <View style={styles.sendRow}>{messageField}</View>
               <View style={styles.sendRow}>
                 {plusButton}
-                <DictationControls onSend={() => dictation.speak(true)} onStop={() => dictation.speak()} state={dictation.state} />
+                <DictationControls onSend={dictation.sendNow} onStop={dictation.toggle} state={dictation.state} />
               </View>
             </>
           ) : (
@@ -457,7 +457,7 @@ export default function RoomScreen() {
             {plusButton}
             {messageField}
             {/* The microphone stays, with or without words in the field: a dictation goes after what is written. While a dictation runs, the same button ends it. */}
-            <DictationButton onPress={() => dictation.speak()} />
+            <IconButton icon="mic" label="Dictate a message" onPress={dictation.toggle} />
             {working && !draft.trim() && !staged.length ? (
               <IconButton icon="square" label="Stop the bots" onPress={() => void stopRoom(id).catch(error => setFault(faultWords(error)))} />
             ) : (
