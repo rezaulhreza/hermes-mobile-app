@@ -63,7 +63,7 @@ export default function Workspace() {
   )
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.fill, { backgroundColor: t.bg }]}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.fill}>
       <ScreenHeader
         title="Workspace"
         trailing={<GlassButton disabled={linkState !== 'open'} icon="terminal" label="Open the terminal" onPress={openTerminal} />}

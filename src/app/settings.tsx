@@ -60,7 +60,7 @@ export default function Settings() {
     ])
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.fill, { backgroundColor: t.bg }]}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.fill}>
       <ScreenHeader title="Settings" />
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, space.lg) + space.lg }]}>
         <Text style={[type.small, styles.section, { color: t.muted }]}>For the agent</Text>
