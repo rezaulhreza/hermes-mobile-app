@@ -522,7 +522,7 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
               }
               contentContainerStyle={styles.transcript}
               data={newestFirst}
-              initialNumToRender={12}
+              initialNumToRender={8}
               inverted={newestFirst.length > 0}
               keyExtractor={item => item.key}
               keyboardDismissMode="interactive"
