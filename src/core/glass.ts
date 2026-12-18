@@ -33,3 +33,19 @@ export function glassMode({ os, nativeGlass, blur, reduceTransparency }: GlassSu
 
   return 'tint'
 }
+
+/**
+ * A screen of the stack shows the screen under it, blurred, while it slides in
+ * or out. Its own background covers that blur at rest and thins only in the
+ * middle of the move, so the end of a move has no jump.
+ *
+ * The cover's opacity follows the screen's transition progress (0 to 1, for
+ * the screen that comes and the one that goes): solid at both ends, thinnest at
+ * the middle.
+ */
+export const TRANSITION_COVER = { inputRange: [0, 0.5, 1], outputRange: [1, 0.42, 1] }
+
+/** The screen behind can show through only where a blur exists: never under "Reduce transparency" or on a tint. */
+export function seesThroughOnMove(mode: GlassMode, blur: boolean): boolean {
+  return blur && (mode === 'glass' || mode === 'blur')
+}
