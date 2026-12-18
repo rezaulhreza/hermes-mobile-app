@@ -117,7 +117,7 @@ export default function CatchUp() {
   }
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={[styles.fill, { backgroundColor: t.bg }]}>
+    <KeyboardAvoidingView behavior="padding" style={styles.fill}>
       <View style={[styles.top, { paddingTop: insets.top }]}>
         <GlassButton icon="chevron-left" label="Back to Agents" onPress={() => router.back()} />
         <View style={styles.fill}>

@@ -65,7 +65,7 @@ export default function Host() {
   }
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.fill, { backgroundColor: t.bg }]}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.fill}>
       <View style={[styles.header, { borderBottomColor: t.line }]}>
         <IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />
         <Text style={[type.heading, styles.fill, { color: t.ink }]}>Helper models and memory</Text>

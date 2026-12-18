@@ -149,7 +149,7 @@ export default function AgentScreen() {
   const busy = thread?.state === 'replying' || thread?.state === 'working'
 
   return (
-    <View style={[styles.fill, { backgroundColor: t.bg }]}>
+    <View style={styles.fill}>
       <FlatList
         ListEmptyComponent={
           !chats || chats.loading ? (

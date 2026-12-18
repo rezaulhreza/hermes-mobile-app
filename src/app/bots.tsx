@@ -114,7 +114,7 @@ export default function Bots() {
   }
 
   return (
-    <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={[styles.fill, { backgroundColor: t.bg }]}>
+    <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={styles.fill}>
       <View style={styles.top}>
         <IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />
         <View style={styles.fill}>

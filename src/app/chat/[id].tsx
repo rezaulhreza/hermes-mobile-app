@@ -440,7 +440,7 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
   })
 
   return (
-    <SafeAreaView edges={['left', 'right']} style={[styles.fill, { backgroundColor: t.bg }]}>
+    <SafeAreaView edges={['left', 'right']} style={styles.fill}>
       <ChatHeader
         fallbackTitle={params.title}
         onBack={onHeaderBack}
