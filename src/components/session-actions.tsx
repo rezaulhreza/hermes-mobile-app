@@ -1,8 +1,9 @@
 import { Feather } from '@expo/vector-icons'
 import { type ComponentProps, useState } from 'react'
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Modal, Platform, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { KeyboardRoom } from '@/components/keyboard'
 import { type SessionAction, type SessionActionId, sessionActions, type SessionRow, sessionTitle } from '@/core/sessions'
 import { $selectedSessions, branchSession, deleteSession, exportSession, exportSessionText, updateSession } from '@/store/sessions'
 import { radius, space, TOUCH, type } from '@/theme/tokens'
@@ -124,7 +125,7 @@ function Sheet({ row, onClose, onBranched, onRenamed, onRemoved, extra = [], can
 
   return (
     <Modal animationType="slide" onRequestClose={onClose} transparent visible>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.fill}>
+      <KeyboardRoom reserve={Math.max(insets.bottom, space.lg) - space.lg} style={styles.fill}>
         <Pressable accessibilityLabel="Close the actions" onPress={onClose} style={styles.backdrop} />
         <View style={[styles.sheet, { backgroundColor: t.bg, paddingBottom: Math.max(insets.bottom, space.lg) }]}>
           <View style={[styles.grabber, { backgroundColor: t.line }]} />
@@ -195,7 +196,7 @@ function Sheet({ row, onClose, onBranched, onRenamed, onRemoved, extra = [], can
 
           {busy && step === 'list' ? <ActivityIndicator color={t.muted} style={styles.spinner} /> : null}
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
     </Modal>
   )
 }

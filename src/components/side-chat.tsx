@@ -2,9 +2,10 @@ import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
 import * as Clipboard from 'expo-clipboard'
 import { useState } from 'react'
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { KeyboardRoom } from '@/components/keyboard'
 import { answerForMessage, type SideTurn } from '@/core/side-chat'
 import { tap } from '@/native/haptics'
 import { $sideChat, askSide } from '@/store/side-chat'
@@ -38,7 +39,7 @@ export function SideChatSheet({ sessionId, profile, botName, onAddToMessage, onC
 
   return (
     <Modal animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" visible>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.fill, { backgroundColor: t.bg }]}>
+      <KeyboardRoom reserve={Math.max(insets.bottom, space.md) - space.md} style={[styles.fill, { backgroundColor: t.bg }]}>
         <View style={[styles.head, { borderBottomColor: t.line }]}>
           <View style={styles.fill}>
             <Text style={[type.heading, { color: t.ink }]}>Side chat</Text>
@@ -98,7 +99,7 @@ export function SideChatSheet({ sessionId, profile, botName, onAddToMessage, onC
           />
           <IconButton disabled={!text.trim()} filled icon="arrow-up" label="Ask" onPress={send} />
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
     </Modal>
   )
 }

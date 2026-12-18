@@ -2,10 +2,11 @@ import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { BotAvatar } from '@/components/bot-sheet'
+import { KeyboardRoom } from '@/components/keyboard'
 import { Markdown } from '@/components/markdown'
 import { ReadAloud } from '@/components/read-aloud'
 import { AttachmentViewer, type ViewerTarget } from '@/components/attachment-viewer'
@@ -250,7 +251,7 @@ export default function RoomScreen() {
         </View>
         {room && writable && !room.unmade ? <IconButton icon="sliders" label="Group chat settings" onPress={() => setSettings(true)} /> : null}
       </View>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.fill}>
+      <KeyboardRoom style={styles.fill}>
 
       {!room ? (
         <Notice detail="It may be closed on the desktop app." icon="users" title="This group chat is not on the host" />
@@ -468,7 +469,7 @@ export default function RoomScreen() {
         </View>
       ) : null}
       {settings && room ? <RoomSettingsSheet onClose={() => setSettings(false)} onClosed={() => router.back()} room={room} team={team} /> : null}
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
       <AttachmentViewer onClose={() => setViewing(null)} target={viewing} />
     </SafeAreaView>
   )

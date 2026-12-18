@@ -2,9 +2,10 @@ import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
 import { router } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { KeyboardRoom } from '@/components/keyboard'
 import { Button, Card, Field, IconButton, type IconName, Notice } from '@/components/ui'
 import {
   emptyVaultForm,
@@ -281,7 +282,7 @@ function AddSheet({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" visible>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.fill, { backgroundColor: t.bg }]}>
+      <KeyboardRoom style={[styles.fill, { backgroundColor: t.bg }]}>
         <View style={styles.sheetHead}>
           <Text style={[type.heading, styles.fill, { color: t.ink }]}>Add to the vault</Text>
           <IconButton icon="x" label="Close" onPress={onClose} />
@@ -335,7 +336,7 @@ function AddSheet({ onClose }: { onClose: () => void }) {
 
           <Button busy={busy} label="Save" onPress={save} tone="primary" />
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
     </Modal>
   )
 }

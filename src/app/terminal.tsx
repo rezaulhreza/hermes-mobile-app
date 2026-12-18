@@ -3,16 +3,16 @@ import { useStore } from '@nanostores/react'
 import { router, useFocusEffect } from 'expo-router'
 import { setStatusBarStyle } from 'expo-status-bar'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Appearance, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Appearance, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { KeyboardRoom } from '@/components/keyboard'
 import { TerminalView, type TerminalViewHandle } from '@/components/terminal/terminal-view'
 import { cursorBytes, newShellId, SHELL_KEYS, type ShellInfo, shellLabel, withControl } from '@/core/shell'
 import { tap } from '@/native/haptics'
 import { $shells, closeShell, connectShell, type ShellEnd, type ShellLink, loadShells } from '@/store/shell'
 import { $root } from '@/store/workspace'
 import { dark, MONO, radius, space, type } from '@/theme/tokens'
-import { useKeyboardOpen } from '@/theme/use-keyboard'
 
 /** A terminal is dark in both appearances. */
 const c = dark
@@ -30,7 +30,6 @@ const END_WORDS: Record<ShellEnd, string> = {
  */
 export default function TerminalScreen() {
   const insets = useSafeAreaInsets()
-  const keyboardOpen = useKeyboardOpen()
   const shells = useStore($shells)
   const root = useStore($root)
   const view = useRef<TerminalViewHandle>(null)
@@ -209,7 +208,8 @@ export default function TerminalScreen() {
         </View>
       ) : null}
 
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.fill}>
+      {/* The key bar's room above the home indicator goes to the keyboard: the bar sits just over it. */}
+      <KeyboardRoom reserve={Math.max(insets.bottom, space.sm) - space.xs} style={styles.fill}>
         <View style={[styles.screen, { borderColor: c.line }]}>
           <TerminalView
             onCursor={(key, applicationMode) => {
@@ -255,7 +255,7 @@ export default function TerminalScreen() {
           horizontal
           keyboardShouldPersistTaps="always"
           showsHorizontalScrollIndicator={false}
-          style={[styles.keyBar, { paddingBottom: keyboardOpen ? space.xs : Math.max(insets.bottom, space.sm) }]}
+          style={[styles.keyBar, { paddingBottom: Math.max(insets.bottom, space.sm) }]}
         >
           <Pressable
             accessibilityLabel="Control"
@@ -278,7 +278,7 @@ export default function TerminalScreen() {
             </Pressable>
           ))}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
     </SafeAreaView>
   )
 }
