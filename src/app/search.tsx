@@ -205,7 +205,8 @@ const Face = memo(function Face({ profile, size }: { profile: string | null | un
   const name = profile || 'default'
   const bot = useMemo(() => bots?.find(item => item.name === name || (item.isDefault && name === 'default')), [bots, name])
 
-  return bot ? <BotAvatar bot={bot} size={size} t={t} /> : <BotFace look={defaultLook(name)} size={size} />
+  // Still faces: a moving face starts nine animations on the UI thread, and a result list opens many times.
+  return bot ? <BotAvatar bot={bot} size={size} still t={t} /> : <BotFace look={defaultLook(name)} size={size} />
 })
 
 function iconOf(result: SearchResult, t: Palette, size: number) {
