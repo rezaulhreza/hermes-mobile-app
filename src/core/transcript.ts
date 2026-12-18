@@ -117,7 +117,9 @@ export function withOlderHistory(transcript: Transcript, messages: readonly Tran
  * normally holds it already and only the label is missing.
  */
 function withQueuedFromHistory(transcript: Transcript, text: string): Transcript {
-  if (!text) {
+  const words = userWords(text)
+
+  if (!words.text.trim()) {
     return transcript
   }
 
@@ -125,12 +127,12 @@ function withQueuedFromHistory(transcript: Transcript, text: string): Transcript
   for (let index = transcript.items.length - 1; index >= 0; index -= 1) {
     const item = transcript.items[index]
 
-    if (item.kind === 'user' && item.text.trim() === text) {
+    if (item.kind === 'user' && item.text.trim() === words.text.trim()) {
       return { ...transcript, items: transcript.items.map((row, at) => (at === index ? { ...item, delivery: 'queued' } : row)) }
     }
   }
 
-  return push(transcript, key => ({ kind: 'user', key, text, delivery: 'queued' }))
+  return push(transcript, key => ({ kind: 'user', key, ...words, delivery: 'queued' }))
 }
 
 /** The key the next added row gets. Lets the sender label its own row when the backend answers. */
@@ -376,11 +378,16 @@ function push(transcript: Transcript, make: (key: string) => TranscriptItem): Tr
   }
 }
 
-/** The words of a message of the user for its row. The instruction of the host for "teach" shows as the request of the user. */
+/**
+ * The words of a message of the user for its row. Every user row is made
+ * here: a mid-turn message shows without its model-facing marker, and the
+ * instruction of the host for "teach" shows as the request of the user.
+ */
 function userWords(text: string): { text: string; teach?: true } {
-  const request = teachRequest(text)
+  const words = withoutSteerMarker(text)
+  const request = teachRequest(words)
 
-  return request === null ? { text } : { text: request, teach: true }
+  return request === null ? { text: words } : { text: request, teach: true }
 }
 
 /** The short line the host wrote for a screen, for a message that is not the words of the user. */
