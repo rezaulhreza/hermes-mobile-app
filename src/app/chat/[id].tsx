@@ -2,11 +2,13 @@ import { Feather } from '@expo/vector-icons'
 import * as Clipboard from 'expo-clipboard'
 import { useStore } from '@nanostores/react'
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
+import { atom, type ReadableAtom } from 'nanostores'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Alert,
   FlatList,
+  type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   KeyboardAvoidingView,
@@ -39,6 +41,7 @@ import { MentionText } from '@/components/mention-text'
 import { SourcesButton, SourcesSheet } from '@/components/sources'
 import { ModelSheet } from '@/components/model-sheet'
 import { ChatHeader, chatHeaderSpace, type ChatPlace, useEvent } from '@/components/chat-header'
+import { ScrollFade } from '@/components/glass'
 import { PreviewPane, PreviewPill } from '@/components/preview-pane'
 import { BackgroundPanel } from '@/components/background-panel'
 import { QueuePanel } from '@/components/queue-panel'
@@ -407,6 +410,10 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
 
   // The header gets the same functions on every draw, so a streamed token does not draw it.
   const headerSpace = chatHeaderSpace(insets.top)
+  // The composer and its strips float over the list. Their height lives in a small atom, so a
+  // composer that grows a line moves the space under the rows and draws nothing else.
+  const dockHeight = useMemo(() => atom(0), [])
+  const onDockLayout = useCallback((event: LayoutChangeEvent) => dockHeight.set(Math.round(event.nativeEvent.layout.height)), [dockHeight])
   const onHeaderBack = useEvent(leave)
   const onHeaderBranched = useEvent((storedId: string) =>
     embedded ? embedded.onOpen(storedId, params.profile) : router.replace({ pathname: '/chat/[id]', params: { id: storedId, ...(params.profile ? { profile: params.profile } : {}) } })
@@ -459,6 +466,7 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
                 <>
                   {sessionId ? <AgentsCard running={running} sessionId={sessionId} storedId={conversation?.storedId} /> : null}
                   {running ? <Working status={transcript?.status ?? null} /> : null}
+                  {newestFirst.length > 0 ? <DockSpace height={dockHeight} /> : null}
                 </>
               }
               // The header floats over the list: room at the top. The list is upside down when it has rows.
@@ -484,13 +492,16 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
             />
             </ChatSessionContext.Provider>
             </SayToAgent.Provider>
-            {awayFromEnd ? (
-              <View style={styles.toEnd}>
-                <IconButton icon="arrow-down" label="Go to the newest message" onPress={toEnd} soft />
-              </View>
-            ) : null}
           </View>
         )}
+
+        <View onLayout={onDockLayout} pointerEvents="box-none" style={styles.dock}>
+        <DockFade height={dockHeight} />
+        {transcript && awayFromEnd ? (
+          <View style={styles.toEnd}>
+            <IconButton icon="arrow-down" label="Go to the newest message" onPress={toEnd} soft />
+          </View>
+        ) : null}
 
         {requests.length ? (
           // A long form is taller than the space over the keyboard: it scrolls in its own space, and a drag puts the keyboard away.
@@ -575,6 +586,7 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
             staged={staged}
           />
         </View>
+        </View>
       </KeyboardAvoidingView>
 
       {sessionId ? (
@@ -618,6 +630,18 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
       ) : null}
     </SafeAreaView>
   )
+}
+
+/** Room under the newest row for the composer that floats over it. Only this draws when the composer grows. */
+function DockSpace({ height }: { height: ReadableAtom<number> }) {
+  return <View style={{ height: useStore(height) }} />
+}
+
+/** The fade behind the composer, a little taller than it, so rows do not cut hard against the glass. */
+function DockFade({ height }: { height: ReadableAtom<number> }) {
+  const value = useStore(height)
+
+  return value > 0 ? <ScrollFade edge="bottom" height={value + space.xl} /> : null
 }
 
 const NO_ATTACHMENTS: Attachment[] = []
@@ -859,7 +883,9 @@ const styles = StyleSheet.create({
   thinking: { gap: space.sm },
   answer: { gap: space.sm },
   answerActions: { flexDirection: 'row', alignItems: 'center', gap: space.lg, minHeight: 24 },
-  toEnd: { position: 'absolute', right: space.lg, bottom: space.sm },
+  toEnd: { alignSelf: 'flex-end', marginRight: space.lg, marginBottom: space.sm },
+  // The composer and its strips: over the list, at the bottom of the space above the keyboard.
+  dock: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   fill: { flex: 1 },
   older: { paddingVertical: space.lg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
