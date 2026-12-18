@@ -44,6 +44,11 @@ export function appById(id: string): AppTile | undefined {
 /** The bar holds Agents, Routines and Apps; more than two pins make its targets too small. */
 export const MAX_PINS = 2
 
+/** The saved pins of one workspace. Nothing is pinned until the user holds a tile. */
+export function pinsFor(saved: Readonly<Record<string, readonly string[]>> | undefined, workspace: string): string[] {
+  return [...(saved?.[workspace] ?? [])]
+}
+
 /** The pinned tiles, in the order pinned. A saved id of a tile that no longer exists is left out. */
 export function pinnedApps(pins: readonly string[]): AppTile[] {
   return [...new Set(pins)].flatMap(id => BY_ID.get(id as AppId) ?? []).slice(0, MAX_PINS)

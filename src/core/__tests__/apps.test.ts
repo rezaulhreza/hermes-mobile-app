@@ -1,4 +1,4 @@
-import { APPS, appById, MAX_PINS, pinnedApps, togglePin } from '../apps'
+import { APPS, appById, MAX_PINS, pinnedApps, pinsFor, togglePin } from '../apps'
 
 describe('APPS', () => {
   it('has one tile per id', () => {
@@ -32,5 +32,17 @@ describe('togglePin', () => {
 
   it('cleans unknown ids as it saves', () => {
     expect(togglePin(['gone'], 'ops')).toEqual({ pins: ['ops'], result: 'pinned' })
+  })
+})
+
+describe('pinsFor', () => {
+  it('pins nothing for a fresh workspace', () => {
+    expect(pinnedApps(pinsFor({}, 'fresh'))).toEqual([])
+    expect(pinnedApps(pinsFor(undefined, 'fresh'))).toEqual([])
+  })
+
+  it('does not take the pins of another workspace', () => {
+    expect(pinsFor({ other: ['vault'] }, 'fresh')).toEqual([])
+    expect(pinsFor({ fresh: ['vault'] }, 'fresh')).toEqual(['vault'])
   })
 })
