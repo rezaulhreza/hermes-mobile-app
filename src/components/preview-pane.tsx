@@ -1,10 +1,11 @@
 import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, useColorScheme, useWindowDimensions, View } from 'react-native'
+import { Linking, Pressable, ScrollView, StyleSheet, Text, useColorScheme, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { WebView } from 'react-native-webview'
 
+import { GlassSheet } from '@/components/glass'
 import { hostFilePath, isLoopbackUrl, paneMessage, previewAddress, shortAddress } from '@/core/preview/browser'
 import { pageThemeScript } from '@/core/preview/page-theme'
 import {
@@ -177,9 +178,8 @@ export function PreviewPane({ sessionId, open, onClose }: Props) {
         />
       </View>
 
-      <Modal animationType="slide" onRequestClose={() => setMenu(false)} transparent visible={menu}>
-        <Pressable accessibilityLabel="Close the list" onPress={() => setMenu(false)} style={styles.backdrop} />
-        <View style={[styles.sheet, { backgroundColor: t.bg, paddingBottom: Math.max(insets.bottom, space.lg) }]}>
+      <GlassSheet detent="fit" label="Close the list" onClose={() => setMenu(false)} visible={menu}>
+        <View style={{ paddingBottom: Math.max(insets.bottom, space.lg) }}>
           <ScrollView style={styles.sheetRows}>
             {tabs.length > 1 ? <Text style={[type.small, styles.sheetHead, { color: t.muted }]}>Pages</Text> : null}
             {tabs.length > 1
@@ -230,7 +230,7 @@ export function PreviewPane({ sessionId, open, onClose }: Props) {
             <MenuRow icon="x-circle" label={tabs.length > 1 ? 'Close this page' : 'Close the preview'} onPress={() => (setMenu(false), closePreviewTab(sessionId, preview.url))} />
           </ScrollView>
         </View>
-      </Modal>
+      </GlassSheet>
     </View>
   )
 }
@@ -275,8 +275,6 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   strong: { fontWeight: '700' },
   dim: { opacity: 0.5 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
-  sheet: { borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, paddingTop: space.md },
   sheetRows: { maxHeight: 420 },
   sheetHead: { paddingHorizontal: space.lg, paddingBottom: space.xs, fontWeight: '700' },
   sheetRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: TOUCH + 6, paddingHorizontal: space.lg },

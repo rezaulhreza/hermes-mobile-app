@@ -5,7 +5,6 @@ import { useState } from 'react'
 import {
   Image,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -15,7 +14,8 @@ import {
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
-import { Button, Field, type IconName, IconButton } from '@/components/ui'
+import { GlassSheet, SheetCloseButton } from '@/components/glass'
+import { Button, Field, type IconName } from '@/components/ui'
 import { HermesApi } from '@/core/api'
 import {
   CONNECTION_KINDS,
@@ -180,12 +180,11 @@ export default function SignIn() {
         </ScrollView>
       </KeyboardAvoidingView>
 
-      <Modal animationType="slide" onRequestClose={() => setChoosing(false)} transparent visible={choosing}>
-        <Pressable accessibilityLabel="Close" onPress={() => setChoosing(false)} style={styles.scrim} />
-        <View style={[styles.sheet, { backgroundColor: t.bg }]}>
+      <GlassSheet detent="fit" onClose={() => setChoosing(false)} visible={choosing}>
+        <View style={styles.sheet}>
           <View style={styles.sheetHead}>
             <Text style={[type.heading, styles.fill, { color: t.ink }]}>How do you connect?</Text>
-            <IconButton icon="x" label="Close" onPress={() => setChoosing(false)} />
+            <SheetCloseButton />
           </View>
           <Text style={[type.body, { color: t.muted }]}>
             Choose how this phone reaches your Hermes host. Your Hermes username and password stay the same.
@@ -219,7 +218,7 @@ export default function SignIn() {
             Your address is kept when you change the connection type.
           </Text>
         </View>
-      </Modal>
+      </GlassSheet>
     </SafeAreaView>
   )
 }
@@ -241,13 +240,11 @@ const styles = StyleSheet.create({
   },
   kindIcon: { width: 38, height: 38, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   addressBlock: { gap: space.xs + 2 },
-  scrim: { flex: 1, backgroundColor: '#0006' },
   sheet: {
     gap: space.lg,
-    padding: space.xl,
-    paddingBottom: space.xxl + space.lg,
-    borderTopLeftRadius: radius.lg + 6,
-    borderTopRightRadius: radius.lg + 6
+    paddingHorizontal: space.xl,
+    paddingTop: space.sm,
+    paddingBottom: space.xxl + space.lg
   },
   sheetHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   options: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },

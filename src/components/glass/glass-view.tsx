@@ -51,7 +51,7 @@ const BLUR_MODULE = Platform.OS === 'ios' && requireOptionalNativeModule('ExpoBl
 
 /** Loaded only where it is in the build, so a build without it does not ask for its native view. */
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const BlurView: ComponentType<{ intensity: number; tint: string; style: object }> | null = BLUR_MODULE ? require('expo-blur').BlurView : null
+export const BlurView: ComponentType<{ intensity: number; tint: string; style: object }> | null = BLUR_MODULE ? require('expo-blur').BlurView : null
 
 /** The way glass is drawn on this phone now. For a part that must differ (a solid fill under "Reduce transparency"). */
 export function useGlassMode(): GlassMode {

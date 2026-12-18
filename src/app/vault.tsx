@@ -2,9 +2,10 @@ import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
 import { router } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { GlassSheet, SheetCloseButton } from '@/components/glass'
 import { Button, Card, Field, IconButton, type IconName, Notice } from '@/components/ui'
 import {
   emptyVaultForm,
@@ -58,7 +59,7 @@ export default function Vault() {
   const managers = sources.filter(source => source.name !== 'local')
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.fill, { backgroundColor: t.bg }]}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.fill}>
       <View style={[styles.header, { borderBottomColor: t.line }]}>
         <IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />
         <Text style={[type.heading, styles.fill, { color: t.ink }]}>Logins and cards</Text>
@@ -280,11 +281,11 @@ function AddSheet({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Modal animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" visible>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.fill, { backgroundColor: t.bg }]}>
+    <GlassSheet onClose={onClose}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.fill}>
         <View style={styles.sheetHead}>
           <Text style={[type.heading, styles.fill, { color: t.ink }]}>Add to the vault</Text>
-          <IconButton icon="x" label="Close" onPress={onClose} />
+          <SheetCloseButton />
         </View>
 
         <ScrollView contentContainerStyle={[styles.form, { paddingBottom: insets.bottom + space.xl }]} keyboardShouldPersistTaps="handled">
@@ -336,7 +337,7 @@ function AddSheet({ onClose }: { onClose: () => void }) {
           <Button busy={busy} label="Save" onPress={save} tone="primary" />
         </ScrollView>
       </KeyboardAvoidingView>
-    </Modal>
+    </GlassSheet>
   )
 }
 

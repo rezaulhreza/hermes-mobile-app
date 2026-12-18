@@ -19,6 +19,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { WebView } from 'react-native-webview'
 
+import { GlassSheet, SheetCloseButton } from '@/components/glass'
 import { fileGlyph, isMarkdown, previewMode, previewText, type SentAttachment } from '@/core/attachments'
 import { fileSize } from '@/core/format'
 import { pageThemeScript } from '@/core/preview/page-theme'
@@ -176,8 +177,8 @@ function FileSheet({ item, onClose }: { item: SentAttachment; onClose: () => voi
   const mode = previewMode(item.name, item.kind)
 
   return (
-    <Modal animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" visible>
-      <View style={[styles.fill, { backgroundColor: t.bg }]}>
+    <GlassSheet onClose={onClose}>
+      <View style={styles.fill}>
         <View style={[styles.head, { borderBottomColor: t.line }]}>
           <Feather color={t.muted} name={GLYPH_ICON[fileGlyph(item.name, item.kind)]} size={22} />
           <View style={styles.fill}>
@@ -187,7 +188,7 @@ function FileSheet({ item, onClose }: { item: SentAttachment; onClose: () => voi
             {item.size ? <Text style={[type.small, { color: t.muted }]}>{fileSize(item.size)}</Text> : null}
           </View>
           {CAN_SHARE && copy.state === 'ready' ? <IconButton icon="share" label="Share" onPress={() => share(copy.uri)} /> : null}
-          <IconButton icon="x" label="Close" onPress={onClose} />
+          <SheetCloseButton />
         </View>
 
         {copy.state === 'loading' ? (
@@ -217,7 +218,7 @@ function FileSheet({ item, onClose }: { item: SentAttachment; onClose: () => voi
           />
         )}
       </View>
-    </Modal>
+    </GlassSheet>
   )
 }
 

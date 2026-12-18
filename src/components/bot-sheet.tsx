@@ -2,9 +2,10 @@ import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
 import { router } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
-import { ActivityIndicator, Alert, FlatList, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Alert, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { GlassSheet, SheetCloseButton } from '@/components/glass'
 import { botPicture, defaultLook } from '@/core/avatars'
 import { type Bot, botInitials, type BotSection, botSlug, knownSections, newSectionId } from '@/core/bots'
 import { type Capability, capabilityCount } from '@/core/capabilities'
@@ -22,7 +23,7 @@ import { useTheme } from '@/theme/use-theme'
 import { AvatarSheet } from './avatar-sheet'
 import { BotFace } from './bot-face'
 import { ChoiceSheet } from './choice'
-import { Button, Field, IconButton } from './ui'
+import { Button, Field } from './ui'
 
 const say = (error: unknown) => Alert.alert('That did not work', faultWords(error))
 
@@ -50,19 +51,19 @@ export function SheetFrame({ title, onClose, children }: { title: string; onClos
   const insets = useSafeAreaInsets()
 
   return (
-    <Modal animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" visible>
-      <View style={[styles.fill, { backgroundColor: t.bg }]}>
+    <GlassSheet onClose={onClose}>
+      <View style={styles.fill}>
         <View style={[styles.sheetHead, { borderBottomColor: t.line }]}>
           <Text numberOfLines={1} style={[type.heading, styles.fill, { color: t.ink }]}>
             {title}
           </Text>
-          <IconButton icon="x" label="Close" onPress={onClose} />
+          <SheetCloseButton />
         </View>
         <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]} keyboardShouldPersistTaps="handled">
           {children}
         </ScrollView>
       </View>
-    </Modal>
+    </GlassSheet>
   )
 }
 
@@ -379,11 +380,11 @@ export function SectionSheet({ sections, current, onPick, onClose }: { sections:
   const rows: (BotSection | null)[] = [null, ...sections]
 
   return (
-    <Modal animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" visible>
-      <View style={[styles.fill, { backgroundColor: t.bg }]}>
+    <GlassSheet onClose={onClose}>
+      <View style={styles.fill}>
         <View style={[styles.sheetHead, { borderBottomColor: t.line }]}>
           <Text style={[type.heading, styles.fill, { color: t.ink }]}>Section</Text>
-          <IconButton icon="x" label="Close" onPress={onClose} />
+          <SheetCloseButton />
         </View>
         <FlatList
           automaticallyAdjustKeyboardInsets
@@ -416,7 +417,7 @@ export function SectionSheet({ sections, current, onPick, onClose }: { sections:
           )}
         />
       </View>
-    </Modal>
+    </GlassSheet>
   )
 }
 
@@ -459,11 +460,11 @@ export function BotModelSheet({
   }, [options, query])
 
   return (
-    <Modal animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" visible>
-      <View style={[styles.fill, { backgroundColor: t.bg }]}>
+    <GlassSheet onClose={onClose}>
+      <View style={styles.fill}>
         <View style={[styles.sheetHead, { borderBottomColor: t.line }]}>
           <Text style={[type.heading, styles.fill, { color: t.ink }]}>{title}</Text>
-          <IconButton icon="x" label="Close" onPress={onClose} />
+          <SheetCloseButton />
         </View>
         <TextInput
           accessibilityLabel="Search models"
@@ -523,7 +524,7 @@ export function BotModelSheet({
           windowSize={7}
         />
       </View>
-    </Modal>
+    </GlassSheet>
   )
 }
 

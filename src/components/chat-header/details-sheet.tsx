@@ -1,15 +1,16 @@
 /**
- * ChatDetailsSheet: what the title pill of a chat opens. A native page sheet
- * with the title, quick actions, the model, the context used, and the places
- * of the chat. It reads the host's usage report once each time it opens.
+ * ChatDetailsSheet: what the title pill of a chat opens. A glass sheet at half
+ * height (the grabber drags it to full) with the title, quick actions, the
+ * model, the context used, and the places of the chat. It reads the host's
+ * usage report once each time it opens.
  */
 
 import { Feather } from '@expo/vector-icons'
 import { memo, type ReactNode, useEffect, useMemo, useState } from 'react'
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import Svg, { Circle } from 'react-native-svg'
 
-import { NativeMenu } from '@/components/glass'
+import { GlassSheet, NativeMenu, useSheetClose } from '@/components/glass'
 import type { IconName } from '@/components/ui'
 import { type ChatMenuId, reasoningWord, remoteScreenLabel, usageFacts, type UsageFacts } from '@/core/chat-header'
 import type { MenuItem } from '@/core/menu'
@@ -39,7 +40,7 @@ export interface ChatDetailsSheetProps {
   onAct: (id: ChatMenuId) => void
   onOpen: (place: ChatPlace) => void
   onClose: () => void
-  /** iOS: the sheet is gone from the screen. */
+  /** The sheet is gone from the screen. */
   onDismiss: () => void
 }
 
@@ -51,20 +52,16 @@ const EXPORT_ITEMS: MenuItem[] = [
 const NO_FACTS: UsageFacts = { contextPercent: null, cost: null }
 
 export const ChatDetailsSheet = memo(function ChatDetailsSheet(props: ChatDetailsSheetProps) {
-  const t = useTheme()
-
   return (
-    <Modal animationType="slide" onDismiss={props.onDismiss} onRequestClose={props.onClose} presentationStyle="pageSheet" visible={props.visible}>
-      {/* The modal mounts its content only while it is on screen. The body stays while the sheet slides down. */}
-      <View style={[styles.fill, { backgroundColor: t.bg }]}>
-        <Body {...props} />
-      </View>
-    </Modal>
+    <GlassSheet detent="half" label="Close the details" onClose={props.onClose} onDismiss={props.onDismiss} visible={props.visible}>
+      <Body {...props} />
+    </GlassSheet>
   )
 })
 
-function Body({ visible, sessionId, title, byline, face, model, reasoning, pinned, archived, botChat, holdsScreen, profileOf, onAct, onOpen, onClose }: ChatDetailsSheetProps) {
+function Body({ visible, sessionId, title, byline, face, model, reasoning, pinned, archived, botChat, holdsScreen, profileOf, onAct, onOpen }: ChatDetailsSheetProps) {
   const t = useTheme()
+  const close = useSheetClose()
   const [facts, setFacts] = useState<UsageFacts>(NO_FACTS)
 
   // One read each time the sheet opens. A late answer after the sheet closed is dropped.
@@ -97,7 +94,7 @@ function Body({ visible, sessionId, title, byline, face, model, reasoning, pinne
           </Text>
           {byline ? <Text style={[type.small, styles.byline, { color: t.muted }]}>{byline}</Text> : null}
         </View>
-        <Pressable accessibilityLabel="Close" accessibilityRole="button" hitSlop={8} onPress={onClose} style={[styles.close, { backgroundColor: fade(t.ink, 0.08) }]}>
+        <Pressable accessibilityLabel="Close" accessibilityRole="button" hitSlop={8} onPress={close} style={[styles.close, { backgroundColor: fade(t.ink, 0.08) }]}>
           <Feather color={t.muted} name="x" size={18} />
         </Pressable>
       </View>
@@ -210,7 +207,7 @@ function ContextRing({ percent }: { percent: number }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  content: { paddingTop: space.lg, paddingBottom: space.xxl, gap: space.md },
+  content: { paddingTop: space.sm, paddingBottom: space.xxl, gap: space.md },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingHorizontal: space.lg + 4 },
   byline: { paddingTop: 2 },
   close: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },

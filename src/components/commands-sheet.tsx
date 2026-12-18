@@ -1,15 +1,16 @@
 import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
 import { useEffect, useMemo, useState } from 'react'
-import { ActivityIndicator, Modal, Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { GlassSheet, SheetCloseButton } from '@/components/glass'
 import { commandSections, filterCommandSections } from '@/core/commands'
 import { $catalog, loadCatalog } from '@/store/commands'
 import { radius, space, TOUCH, type } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 
-import { IconButton, Notice } from './ui'
+import { Notice } from './ui'
 
 interface Props {
   sessionId: string
@@ -44,11 +45,11 @@ export function CommandsSheet({ sessionId, visible, onClose, onPick }: Props) {
   const sections = useMemo(() => filterCommandSections(commandSections(catalog), query), [catalog, query])
 
   return (
-    <Modal animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" visible={visible}>
-      <View style={[styles.fill, { backgroundColor: t.bg, paddingBottom: insets.bottom }]}>
+    <GlassSheet onClose={onClose} visible={visible}>
+      <View style={[styles.fill, { paddingBottom: insets.bottom }]}>
         <View style={styles.head}>
           <Text style={[type.heading, styles.fill, { color: t.ink }]}>Commands</Text>
-          <IconButton icon="x" label="Close" onPress={onClose} />
+          <SheetCloseButton />
         </View>
 
         <View style={[styles.search, { backgroundColor: t.soft }]}>
@@ -104,7 +105,7 @@ export function CommandsSheet({ sessionId, visible, onClose, onPick }: Props) {
           />
         )}
       </View>
-    </Modal>
+    </GlassSheet>
   )
 }
 

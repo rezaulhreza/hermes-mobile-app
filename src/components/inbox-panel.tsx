@@ -1,23 +1,11 @@
 import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
 import { router, useFocusEffect } from 'expo-router'
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
-import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler'
-import Animated, {
-  Easing,
-  FadeInDown,
-  FadeOutUp,
-  LinearTransition,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withSpring,
-  withTiming
-} from 'react-native-reanimated'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { scheduleOnRN } from 'react-native-worklets'
+import { useCallback, useMemo, useState } from 'react'
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import Animated, { FadeInDown, FadeOutUp, LinearTransition } from 'react-native-reanimated'
 
+import { GlassSheet } from '@/components/glass'
 import { defaultLook } from '@/core/avatars'
 import type { FaceMood } from '@/core/face'
 import {
@@ -49,8 +37,6 @@ import { BotAvatar } from './bot-sheet'
 import { RequestCard } from './request-card'
 import { Sweep } from './sweep'
 
-const DROP = { damping: 30, stiffness: 260, mass: 1 }
-
 /**
  * The notification panel: it drops from the top of the Chats home. What
  * needs the user first (requests, answered in place, and failed routines),
@@ -58,86 +44,38 @@ const DROP = { damping: 30, stiffness: 260, mass: 1 }
  */
 export function InboxPanel({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const t = useTheme()
-  const insets = useSafeAreaInsets()
-  const { height } = useWindowDimensions()
-  const reduce = useReducedMotion()
-  const sheetHeight = Math.min(height - 72, 820)
-  // The modal stays up while the panel rises away, then leaves.
-  const [mounted, setMounted] = useState(visible)
+  // A screen that loses the focus is frozen: a panel still drawn on it would stay over the next screen.
+  // So the panel leaves at once, with no motion, when the user goes elsewhere or opens an item.
+  const [held, setHeld] = useState(true)
   const [wasVisible, setWasVisible] = useState(visible)
-  const drop = useSharedValue(0)
-  const drag = useSharedValue(0)
 
   if (visible !== wasVisible) {
     setWasVisible(visible)
 
     if (visible) {
-      setMounted(true)
+      setHeld(true)
     }
   }
 
-  // A drag up on the handle closes the panel, as a pull on a blind.
-  const pull = Gesture.Pan()
-    .onUpdate(event => {
-      drag.value = event.translationY
-    })
-    .onEnd(event => {
-      if (event.translationY < -80 || event.velocityY < -600) {
-        scheduleOnRN(onClose)
-      } else {
-        drag.value = withSpring(0, DROP)
-      }
-    })
-
-  useEffect(() => {
-    if (visible) {
-      drag.value = 0
-      drop.value = withSpring(1, DROP)
-
-      return
-    }
-
-    drop.value = withTiming(0, { duration: reduce ? 0 : 260, easing: Easing.in(Easing.cubic) }, done => {
-      if (done) {
-        scheduleOnRN(setMounted, false)
-      }
-    })
-  }, [visible, drop, drag, reduce])
-
-  const sheet = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - drop.value) * -sheetHeight * 1.04 + Math.min(0, drag.value) }] }))
-  const scrim = useAnimatedStyle(() => ({ opacity: drop.value }))
-
-  // A screen that loses the focus is frozen: a panel still drawn on it would stay over the next screen.
-  // So the panel leaves at once, with no motion, when the user goes elsewhere.
-  useFocusEffect(useCallback(() => () => setMounted(false), []))
+  useFocusEffect(useCallback(() => () => setHeld(false), []))
 
   /** Close at once, then go: the frozen home must not keep the panel up over the chat. */
   const leave = (go: () => void) => {
-    setMounted(false)
+    setHeld(false)
     onClose()
     setTimeout(go, 60)
   }
 
-  if (!mounted) {
+  if (!held) {
     return null
   }
 
   return (
-    <Modal animationType="none" onRequestClose={onClose} statusBarTranslucent transparent visible>
-      <GestureHandlerRootView style={styles.fill}>
-        <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, scrim]}>
-          <Pressable accessibilityLabel="Close the notifications" accessibilityRole="button" onPress={onClose} style={styles.fill} />
-        </Animated.View>
-        <Animated.View accessibilityViewIsModal style={[styles.sheet, { height: sheetHeight, backgroundColor: t.bg, paddingTop: insets.top + space.md }, sheet]}>
-          <Panel leave={leave} onClose={onClose} t={t} />
-          <GestureDetector gesture={pull}>
-            <View accessibilityElementsHidden style={styles.handleZone}>
-              <View style={[styles.handle, { backgroundColor: t.line }]} />
-            </View>
-          </GestureDetector>
-        </Animated.View>
-      </GestureHandlerRootView>
-    </Modal>
+    <GlassSheet edge="top" label="Close the notifications" onClose={onClose} visible={visible}>
+      <View style={styles.panel}>
+        <Panel leave={leave} onClose={onClose} t={t} />
+      </View>
+    </GlassSheet>
   )
 }
 
@@ -308,21 +246,7 @@ function ItemMark({ item, t }: { item: InboxItem; t: Palette }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   pressed: { opacity: 0.6 },
-  scrim: { backgroundColor: 'rgba(17,19,23,0.38)' },
-  sheet: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: 0,
-    borderBottomLeftRadius: 34,
-    borderBottomRightRadius: 34,
-    shadowColor: '#000',
-    shadowOpacity: 0.18,
-    shadowRadius: 30,
-    shadowOffset: { width: 0, height: 24 },
-    elevation: 12,
-    overflow: 'visible'
-  },
+  panel: { flex: 1, paddingTop: space.md },
   top: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.md },
   title: { flex: 1, fontSize: 28, fontWeight: '700', letterSpacing: -0.5 },
   clear: { minHeight: TOUCH, justifyContent: 'center', paddingHorizontal: 6 },
@@ -343,7 +267,5 @@ const styles = StyleSheet.create({
   itemTitle: { flex: 1, fontSize: 15, fontWeight: '600' },
   itemLine: { lineHeight: 18 },
   mark: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  empty: { paddingTop: space.lg, textAlign: 'center' },
-  handleZone: { height: 26, alignItems: 'center', justifyContent: 'flex-start', paddingTop: 4 },
-  handle: { width: 40, height: 5, borderRadius: 3 }
+  empty: { paddingTop: space.lg, textAlign: 'center' }
 })

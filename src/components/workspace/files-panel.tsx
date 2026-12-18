@@ -2,9 +2,10 @@ import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
 import { router } from 'expo-router'
 import { useState } from 'react'
-import { ActivityIndicator, FlatList, Modal, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native'
 
 import { AttachmentViewer, type ViewerTarget } from '@/components/attachment-viewer'
+import { GlassSheet, SheetCloseButton } from '@/components/glass'
 import { attachmentKind, fileGlyph, previewMode } from '@/core/attachments'
 import { faultWords } from '@/core/format'
 import { type FsEntry, joinPath, nameProblem, parentPath, pathUnderRoot, type SearchHit } from '@/core/workspace'
@@ -13,7 +14,7 @@ import { MONO, radius, space, TOUCH, type } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 
 import { ChoiceSheet } from '../choice'
-import { Button, Field, IconButton, type IconName, Notice } from '../ui'
+import { Button, Field, type IconName, Notice } from '../ui'
 
 const GLYPH: Record<string, IconName> = { image: 'image', video: 'film', audio: 'music', code: 'file-text', archive: 'archive', pdf: 'file-text' }
 
@@ -209,20 +210,20 @@ function NameSheet({ title, label, initial, taken, onSave, onClose }: { title: s
   const problem = name === initial ? null : nameProblem(name, taken)
 
   return (
-    <Modal animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" visible>
-      <View style={[styles.fill, { backgroundColor: t.bg }]}>
+    <GlassSheet onClose={onClose}>
+      <View style={styles.fill}>
         <View style={[styles.head, { borderBottomColor: t.line }]}>
           <Text numberOfLines={1} style={[type.heading, styles.fill, { color: t.ink }]}>
             {title}
           </Text>
-          <IconButton icon="x" label="Close" onPress={onClose} />
+          <SheetCloseButton />
         </View>
         <View style={styles.form}>
           <Field autoCapitalize="none" autoCorrect={false} autoFocus error={problem} label={label} onChangeText={setName} value={name} />
           <Button disabled={!name.trim() || name.trim() === initial || Boolean(problem)} label="Save" onPress={() => onSave(name.trim())} tone="primary" />
         </View>
       </View>
-    </Modal>
+    </GlassSheet>
   )
 }
 
@@ -247,11 +248,11 @@ function SearchSheet({ root, onClose }: { root: string; onClose: () => void }) {
   }
 
   return (
-    <Modal animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" visible>
-      <View style={[styles.fill, { backgroundColor: t.bg }]}>
+    <GlassSheet onClose={onClose}>
+      <View style={styles.fill}>
         <View style={[styles.head, { borderBottomColor: t.line }]}>
           <Text style={[type.heading, styles.fill, { color: t.ink }]}>Search in the folder</Text>
-          <IconButton icon="x" label="Close" onPress={onClose} />
+          <SheetCloseButton />
         </View>
         <View style={styles.form}>
           <Field autoCapitalize="none" autoCorrect={false} autoFocus label="Text to find" onChangeText={setWords} onSubmitEditing={search} returnKeyType="search" value={words} />
@@ -287,7 +288,7 @@ function SearchSheet({ root, onClose }: { root: string; onClose: () => void }) {
           windowSize={7}
         />
       </View>
-    </Modal>
+    </GlassSheet>
   )
 }
 

@@ -82,7 +82,7 @@ export default function Routine() {
 
   if (!schedule) {
     return (
-      <SafeAreaView edges={['top', 'left', 'right']} style={[styles.fill, { backgroundColor: t.bg }]}>
+      <SafeAreaView edges={['top', 'left', 'right']} style={styles.fill}>
         <View style={styles.top}>
           <IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />
         </View>
@@ -148,7 +148,7 @@ export default function Routine() {
   )
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.fill, { backgroundColor: t.bg }]}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.fill}>
       <View style={[styles.top, { borderBottomColor: t.line }]}>
         <IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />
         <Text style={[type.heading, styles.fill, { color: t.ink }]}>Routine</Text>

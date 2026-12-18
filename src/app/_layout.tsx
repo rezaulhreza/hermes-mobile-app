@@ -1,11 +1,12 @@
 import { useStore } from '@nanostores/react'
 import { Stack } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
-import { useEffect } from 'react'
-import { AppState } from 'react-native'
+import { type ReactElement, useEffect } from 'react'
+import { AppState, StyleSheet } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 
+import { ScreenGlass } from '@/components/glass'
 import { clearAttachments } from '@/store/attachments'
 import { clearBots, restoreBots } from '@/store/bots'
 import { clearPreviews } from '@/store/browser'
@@ -34,6 +35,8 @@ if (__DEV__) {
   // Lets scripts/drive.mjs press and type in the Simulator. Not in a release bundle.
   void import('@/dev/driver')
 }
+
+const screenLayout = ({ children }: { children: ReactElement }) => <ScreenGlass>{children}</ScreenGlass>
 
 export default function RootLayout() {
   const t = useTheme()
@@ -102,7 +105,8 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: t.bg }}>
       <SafeAreaProvider>
         <StatusBar style="auto" />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg } }}>
+        {/* Each screen draws its own background (ScreenGlass): it turns to glass while the screen slides. */}
+        <Stack screenLayout={screenLayout} screenOptions={{ headerShown: false, contentStyle: styles.clear }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="chat/[id]" />
           <Stack.Screen name="vault" />
@@ -124,3 +128,7 @@ export default function RootLayout() {
     </GestureHandlerRootView>
   )
 }
+
+const styles = StyleSheet.create({
+  clear: { backgroundColor: 'transparent' }
+})

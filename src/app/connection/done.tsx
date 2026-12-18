@@ -32,7 +32,7 @@ export default function ConnectionDone() {
   }, [])
 
   return (
-    <View style={[styles.fill, { backgroundColor: t.bg }]}>
+    <View style={styles.fill}>
       <ActivityIndicator color={t.muted} />
       <Text style={[type.small, { color: t.muted }]}>Finishing the sign-in…</Text>
     </View>

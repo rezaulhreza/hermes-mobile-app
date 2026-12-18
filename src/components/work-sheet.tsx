@@ -1,9 +1,10 @@
 import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
 import { useEffect, useMemo, useState } from 'react'
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { GlassSheet, SheetCloseButton } from '@/components/glass'
 import { relativeTime } from '@/core/format'
 import { agentsHeading, currentTodo, type Helper, helperEnded, helpersInTree, helperStatusWord, NO_WORK, shownAgents, type Todo, workSummary } from '@/core/work'
 import type { SpawnTreeEntry } from '@/core/gateway/gateway-contract.generated'
@@ -186,14 +187,14 @@ export function WorkSheet({ sessionId, storedId, startAt, onClose }: { sessionId
   )
 
   return (
-    <Modal animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" visible>
-      <View style={[styles.fill, { backgroundColor: t.bg }]}>
+    <GlassSheet onClose={onClose}>
+      <View style={styles.fill}>
         <View style={[styles.head, { borderBottomColor: t.line }]}>
           {helper ? <IconButton icon="chevron-left" label="Back to the plan" onPress={() => setHelperId(null)} /> : null}
           <Text numberOfLines={1} style={[type.heading, styles.fill, { color: t.ink }]}>
             {helper ? 'Agent' : 'Plan and agents'}
           </Text>
-          <IconButton icon="x" label="Close" onPress={onClose} />
+          <SheetCloseButton />
         </View>
 
         {helper ? (
@@ -289,7 +290,7 @@ export function WorkSheet({ sessionId, storedId, startAt, onClose }: { sessionId
           </ScrollView>
         )}
       </View>
-    </Modal>
+    </GlassSheet>
   )
 }
 

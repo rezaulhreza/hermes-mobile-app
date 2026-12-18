@@ -3,7 +3,6 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   ActivityIndicator,
   Alert,
-  Modal,
   Pressable,
   SectionList,
   StyleSheet,
@@ -22,11 +21,12 @@ import {
   REASONING_LABEL,
   REASONING_LEVELS
 } from '@/core/models'
+import { GlassSheet, SheetCloseButton } from '@/components/glass'
 import { loadModelOptions, setReasoning, switchModel } from '@/store/chat'
 import { radius, space, TOUCH, type } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 
-import { IconButton, Notice } from './ui'
+import { Notice } from './ui'
 
 interface Props {
   sessionId: string
@@ -96,11 +96,11 @@ export function ModelSheet({ sessionId, reasoning, visible, initialQuery = '', o
   const level = isReasoningLevel(reasoning) ? reasoning : null
 
   return (
-    <Modal animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" visible={visible}>
-      <View style={[styles.fill, { backgroundColor: t.bg, paddingBottom: insets.bottom }]}>
+    <GlassSheet onClose={onClose} visible={visible}>
+      <View style={[styles.fill, { paddingBottom: insets.bottom }]}>
         <View style={styles.head}>
           <Text style={[type.heading, styles.fill, { color: t.ink }]}>Model</Text>
-          <IconButton icon="x" label="Close" onPress={onClose} />
+          <SheetCloseButton />
         </View>
 
         <View style={styles.block}>
@@ -180,7 +180,7 @@ export function ModelSheet({ sessionId, reasoning, visible, initialQuery = '', o
           />
         )}
       </View>
-    </Modal>
+    </GlassSheet>
   )
 }
 

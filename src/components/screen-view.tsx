@@ -7,6 +7,7 @@ import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg'
 
+import { GlassSheet, SheetCloseButton } from '@/components/glass'
 import { clampPan, clampZoom, dragPoints, fitScale, followPan, movePointer, picturePoint, SCREEN_KEYS, screenProblem, scrollSteps, type Size, tapPoint } from '@/core/screen'
 import {
   $screen,
@@ -469,11 +470,11 @@ function WindowSheet({ visible, onPick, onClose }: { visible: boolean; onPick: (
   const windows = useStore($screenWindows)
 
   return (
-    <Modal animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" visible={visible}>
-      <View style={[styles.fill, { backgroundColor: t.bg }]}>
+    <GlassSheet onClose={onClose} visible={visible}>
+      <View style={styles.fill}>
         <View style={styles.head}>
           <Text style={[type.heading, styles.fill, { color: t.ink }]}>Windows on the host</Text>
-          <IconButton icon="x" label="Close" onPress={onClose} />
+          <SheetCloseButton />
         </View>
         <FlatList
           ListHeaderComponent={
@@ -487,7 +488,7 @@ function WindowSheet({ visible, onPick, onClose }: { visible: boolean; onPick: (
           renderItem={({ item }) => <WindowRow label={item.app} onPress={() => onPick(item)} title={item.title} />}
         />
       </View>
-    </Modal>
+    </GlassSheet>
   )
 }
 
