@@ -5,4 +5,5 @@ export { GlassSheet, type GlassSheetProps, SheetCloseButton, useSheetClose } fro
 export { GlassPill, type GlassPillProps, SearchPill } from './glass-pill'
 export { GlassView, type GlassViewProps, useGlassMode } from './glass-view'
 export { type MenuItem, NativeMenu, type NativeMenuProps } from './native-menu'
+export { ScreenGlass } from './screen-glass'
 export { ScrollFade } from './scroll-fade'
