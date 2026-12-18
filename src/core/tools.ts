@@ -82,22 +82,33 @@ export function toolOutput(resultText: string | null | undefined, result?: unkno
  * The user wants the output, and the failure only when there is one.
  */
 export function storedToolOutput(content: unknown): string | undefined {
+  return storedToolResult(content).output
+}
+
+/**
+ * The output and whether the call failed, from one read of the stored text.
+ * A long chat has many large outputs, and each read of one costs time on open.
+ */
+export function storedToolResult(content: unknown): { output: string | undefined; failed: boolean } {
   let value = content
 
   if (typeof content === 'string') {
     try {
       value = JSON.parse(content)
     } catch {
-      return toolOutput(content)
+      return { output: toolOutput(content), failed: false }
     }
   }
 
+  const failed = failedResult(value)
+
   if (!value || typeof value !== 'object' || Array.isArray(value) || typeof (value as { output?: unknown }).output !== 'string') {
-    return toolOutput(null, value)
+    return { output: toolOutput(null, value), failed }
   }
 
   const { output, exit_code: exitCode, error } = value as { output: string; exit_code?: unknown; error?: unknown }
-  const lines = [output.replace(/\s+$/, '')]
+  // Not a regular expression: on the phone's engine, /\s+$/ over a long output took longer than reading its JSON.
+  const lines = [output.trimEnd()]
 
   if (typeof exitCode === 'number' && exitCode !== 0) {
     lines.push(`exit code ${exitCode}`)
@@ -107,7 +118,7 @@ export function storedToolOutput(content: unknown): string | undefined {
     lines.push(error.trim())
   }
 
-  return toolOutput(lines.filter(Boolean).join('\n'))
+  return { output: toolOutput(lines.filter(Boolean).join('\n')), failed }
 }
 
 // The path can hold spaces. It ends at the quote of its JSON value, or at white space in a sentence.
@@ -174,22 +185,24 @@ export function diffLines(diff: string): { kind: DiffLineKind; text: string }[] 
  * not the short lines between tool calls. Copy and share sit under these.
  */
 export function finalAnswerKeys(items: readonly { kind: string; key: string; streaming?: boolean }[], running: boolean): Set<string> {
-  const keys = new Set<string>()
+  const found: string[] = []
+  // The kind of the next row that counts, read from the end: notices and command output do not end a turn.
+  let next: string | null = null
 
-  items.forEach((item, index) => {
-    if (item.kind !== 'assistant' || item.streaming) {
-      return
-    }
-
-    const next = items.slice(index + 1).find(other => other.kind !== 'notice' && other.kind !== 'output')
+  for (let index = items.length - 1; index >= 0; index -= 1) {
+    const item = items[index]
 
     // The last row of a turn in flight can still grow into more work.
-    if (next ? next.kind === 'user' || next.kind === 'arrival' : !running) {
-      keys.add(item.key)
+    if (item.kind === 'assistant' && !item.streaming && (next ? next === 'user' || next === 'arrival' : !running)) {
+      found.push(item.key)
     }
-  })
 
-  return keys
+    if (item.kind !== 'notice' && item.kind !== 'output') {
+      next = item.kind
+    }
+  }
+
+  return new Set(found.reverse())
 }
 
 /** "42% · Indexing files", "3 of 10", or the message alone: how far a long call of a tool is. Empty when the host said nothing usable. */
@@ -201,4 +214,31 @@ export function progressWords(payload: { progress?: unknown; total?: unknown; pe
   const amount = percent !== null ? `${percent}%` : progress !== null && total !== null ? `${progress} of ${total}` : ''
 
   return [amount, message].filter(Boolean).join(' · ')
+}
+
+/**
+ * The call failed, as its result says: an exit code that is not 0, an error
+ * text, or `success: false`. A result that is plain text says nothing, so it
+ * is not a failure.
+ */
+export function toolFailed(result: unknown): boolean {
+  if (typeof result !== 'string') {
+    return failedResult(result)
+  }
+
+  try {
+    return failedResult(JSON.parse(result))
+  } catch {
+    return false
+  }
+}
+
+function failedResult(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return false
+  }
+
+  const { exit_code: exitCode, error, success } = value as { exit_code?: unknown; error?: unknown; success?: unknown }
+
+  return (typeof exitCode === 'number' && exitCode !== 0) || (typeof error === 'string' && error.trim() !== '') || success === false
 }

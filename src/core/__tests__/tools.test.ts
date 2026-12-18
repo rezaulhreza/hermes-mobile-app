@@ -1,4 +1,4 @@
-import { progressWords, diffLines, finalAnswerKeys, hasToolDetail, storedToolOutput, toolDetail, toolInput, toolOutput } from '../tools'
+import { progressWords, diffLines, finalAnswerKeys, hasToolDetail, storedToolOutput, storedToolResult, toolDetail, toolInput, toolFailed, toolOutput } from '../tools'
 
 describe('toolInput', () => {
   it('shows one text argument as it is', () => {
@@ -92,6 +92,15 @@ describe('finalAnswerKeys', () => {
     expect([...finalAnswerKeys(items, true)]).toEqual(['a2'])
     expect([...finalAnswerKeys([{ kind: 'assistant', key: 'a', streaming: true }], false)]).toEqual([])
   })
+
+  it('reads a long chat in one pass', () => {
+    const long = Array.from({ length: 40_000 }, (_, index) => ({ kind: index % 2 ? 'assistant' : 'user', key: `k${index}` }))
+    const start = performance.now()
+
+    expect(finalAnswerKeys(long, false).size).toBe(20_000)
+    // One pass is a few milliseconds; a pass for each row was seconds.
+    expect(performance.now() - start).toBeLessThan(60)
+  })
 })
 
 describe('toolPicture', () => {
@@ -135,3 +144,35 @@ describe('a tool result with nothing in it', () => {
   })
 })
 
+
+describe('toolFailed', () => {
+  it('sees a failure in an exit code, an error or success: false', () => {
+    expect(toolFailed('{"output":"","exit_code":1}')).toBe(true)
+    expect(toolFailed({ error: 'No such file' })).toBe(true)
+    expect(toolFailed({ success: false })).toBe(true)
+  })
+
+  it('sees no failure in a good result or in plain text', () => {
+    expect(toolFailed('{"output":"ok","exit_code":0,"error":null}')).toBe(false)
+    expect(toolFailed({ error: '  ' })).toBe(false)
+    expect(toolFailed('error: this is only text')).toBe(false)
+    expect(toolFailed(null)).toBe(false)
+    expect(toolFailed([1])).toBe(false)
+  })
+})
+
+describe('storedToolResult', () => {
+  it('gives the output and the failure from one read of the stored text', () => {
+    expect(storedToolResult('{"output":"FAIL a.test.ts  \\n\\n","exit_code":1,"error":null}')).toEqual({ output: 'FAIL a.test.ts\nexit code 1', failed: true })
+    expect(storedToolResult('{"output":"ok","exit_code":0}')).toEqual({ output: 'ok', failed: false })
+    expect(storedToolResult('plain words')).toEqual({ output: 'plain words', failed: false })
+  })
+
+  it('reads the JSON once', () => {
+    const parse = jest.spyOn(JSON, 'parse')
+
+    storedToolResult('{"output":"ok","exit_code":2}')
+    expect(parse).toHaveBeenCalledTimes(1)
+    parse.mockRestore()
+  })
+})

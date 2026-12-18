@@ -2,14 +2,20 @@
  * Sample data for a development build with no host: a workspace that only
  * lives in memory, and bots, chats, requests and schedules to fill the
  * screens. `scripts/drive.mjs 'h.sample()'` loads it, so a screen can be
- * checked in the Simulator without signing in. Not in a release bundle.
+ * checked in the Simulator without signing in. `h.toolChat()` opens a chat
+ * with many tool calls. Not in a release bundle.
  */
 
 import type { Bot } from '@/core/bots'
 import type { Schedule } from '@/core/cron'
 import type { AgentRequest } from '@/core/requests'
 import type { SessionRow } from '@/core/sessions'
+import type { GatewayEvent } from '@/core/gateway/gateway-events'
+import type { TranscriptMessage } from '@/core/gateway/gateway-contract.generated'
+import { reduceTranscript, transcriptFromHistory } from '@/core/transcript'
 import { $bots, $rooms } from '@/store/bots'
+import { $conversations } from '@/store/chat'
+import { openChat } from '@/store/pane'
 import { $routineRuns, $schedules } from '@/store/cron'
 import { $requests } from '@/store/requests'
 import { $liveSessions, $sessions, $sessionWork } from '@/store/sessions'
@@ -143,4 +149,95 @@ export async function loadSample(): Promise<string> {
   })
 
   return 'sample loaded'
+}
+
+// A real chat: a tool that printed a lot, and a long answer with a table and a long code block.
+const BIG_OUTPUT = Array.from({ length: 3000 }, (_, index) => `line ${index}: ${'x'.repeat(60)}`).join('\n')
+const LONG_ANSWER = [
+  '## Findings',
+  ...Array.from({ length: 30 }, (_, index) => `Paragraph ${index}: the **loader** calls \`fetchRow\` for each id, then [the cache](https://example.com) keeps it. ${'More words to read here. '.repeat(8)}`),
+  '| Module | Calls | Time |',
+  '|---|---:|---:|',
+  ...Array.from({ length: 20 }, (_, index) => `| m${index}.ts | ${index * 3} | ${index * 12} ms |`),
+  '```ts',
+  ...Array.from({ length: 200 }, (_, index) => `export const value${index} = await load('${index}') // keep ${index}`),
+  '```'
+].join('\n\n')
+
+const call = (id: string, name: string, args: Record<string, unknown>, content: unknown): TranscriptMessage => ({
+  role: 'tool',
+  name,
+  tool_call_id: id,
+  args,
+  context: typeof args.command === 'string' ? args.command : typeof args.path === 'string' ? args.path : '',
+  content: JSON.stringify(content)
+})
+
+/**
+ * A chat with many tool calls, to see them fold into groups. With `stream`,
+ * a new turn then runs a call every 0.7 s, as a live host sends them.
+ */
+export async function loadToolChat(stream = false, turns = 0, heavy = false): Promise<string> {
+  const ok = (output: string) => ({ output, exit_code: 0, error: null })
+  const built = performance.now()
+  const files = ['src/core/transcript.ts', 'src/core/tools.ts', 'src/app/chat/[id].tsx', 'src/store/chat.ts', 'docs/CONTRIBUTING.md']
+  const history: TranscriptMessage[] = [
+    { role: 'user', text: 'Why do the chat tests fail on CI?' },
+    ...files.map((path, index) => call(`r${index}`, 'read_file', { path }, { content: '…' })),
+    call('c1', 'terminal', { command: 'npm test -- transcript' }, ok('PASS')),
+    call('c2', 'terminal', { command: 'npm test -- chat' }, { output: 'FAIL src/store/chat.test.ts', exit_code: 1, error: null }),
+    call('c3', 'search_files', { pattern: 'resumeSession' }, { matches: 4 }),
+    { role: 'assistant', text: 'The chat store test fails: it waits for a history page the mock never sends. I will fix the mock.' },
+    call('p1', 'patch', { path: 'src/store/__tests__/chat.test.ts' }, { success: true }),
+    call('c4', 'terminal', { command: 'npm test -- chat' }, ok('PASS')),
+    { role: 'assistant', text: 'Fixed. The mock now answers the history page, and the test passes.' },
+    { role: 'user', text: 'Check the web for the release notes of Expo 57.' },
+    call('w1', 'web_search', { query: 'Expo SDK 57 release notes' }, { results: 8 })
+  ]
+  // A long chat, to measure the first open: turns of calls and answers in Markdown before the short chat above.
+  const older: TranscriptMessage[] = Array.from({ length: turns }, (_, turn) => [
+    { role: 'user', text: `Step ${turn + 1}: check the module and say what to change.` },
+    ...Array.from({ length: 2 + (turn % 6) }, (__, index) => call(`o${turn}.${index}`, index % 2 ? 'terminal' : 'read_file', { path: `src/m${index}.ts`, command: `npm test -- m${index}` }, ok(heavy ? BIG_OUTPUT : 'PASS'))),
+    ...(heavy ? [{ role: 'assistant', text: LONG_ANSWER }] : []),
+    { role: 'assistant', text: `## Step ${turn + 1}\n\nThe module **works**, with two notes:\n\n- The \`load\` call waits twice.\n- The cache never empties.\n\n\`\`\`ts\nexport function load(id: string) {\n  return cache.get(id) ?? fetchRow(id)\n}\n\`\`\`\n\nChange the cache first, then the call.` }
+  ]).flat()
+  history.unshift(...older)
+
+  $conversations.setKey('sample-tools', {
+    sessionId: 'sample-tools',
+    storedId: 'tools',
+    title: 'Fix the chat tests',
+    info: { model: 'sample' },
+    transcript: transcriptFromHistory(history)
+  })
+  const reduced = Math.round(performance.now() - built)
+
+  openChat({ id: 'tools', title: 'Fix the chat tests', live: true })
+
+  if (!stream) {
+    return `tool chat loaded: ${history.length} messages, reduced in ${reduced} ms`
+  }
+
+  const apply = (event: { type: string; payload?: unknown }) => {
+    const current = $conversations.get()['sample-tools']
+
+    if (current) {
+      $conversations.setKey('sample-tools', { ...current, transcript: reduceTranscript(current.transcript, event as GatewayEvent) })
+    }
+  }
+  const commands = ['git status', 'npm run lint', 'npm run typecheck', 'npm test', 'git diff --stat', 'npm run build']
+
+  apply({ type: 'message.start' })
+
+  for (const [index, command] of commands.entries()) {
+    await new Promise(resolve => setTimeout(resolve, 700))
+    apply({ type: 'tool.start', payload: { tool_id: `s${index}`, name: 'terminal', preview: command, args: { command } } })
+    await new Promise(resolve => setTimeout(resolve, 700))
+    apply({ type: 'tool.complete', payload: { tool_id: `s${index}`, name: 'terminal', duration_s: 0.7, result: index === 2 ? { output: 'error TS2322', exit_code: 2 } : ok('done') } })
+  }
+
+  apply({ type: 'message.delta', payload: { text: 'All checks ran. The type check failed once.' } })
+  apply({ type: 'message.complete', payload: { status: 'complete' } })
+
+  return 'tool chat streamed'
 }

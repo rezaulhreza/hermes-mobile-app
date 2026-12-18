@@ -2,6 +2,7 @@ import type { Bot } from '../bots'
 import type { Schedule } from '../cron'
 import {
   bellCount,
+  conversationOwners,
   FINISHED_KEPT,
   failedItems,
   finishedItems,
@@ -145,5 +146,23 @@ describe('the chips', () => {
   it('shows the failed routines under Needs you', () => {
     expect(inboxShows('need')).toEqual({ need: true, failed: true, running: false, done: false })
     expect(inboxShows('bots')).toEqual({ need: false, failed: false, running: false, done: true })
+  })
+})
+
+describe('conversationOwners', () => {
+  const chat = (sessionId: string, profile?: string) => ({ sessionId, storedId: `s-${sessionId}`, profile, transcript: { items: [sessionId] } })
+
+  it('keeps the last list while no chat opened, closed or changed bot', () => {
+    const before = conversationOwners([chat('a'), chat('b', 'ops')], [])
+    const grown = [chat('a'), { ...chat('b', 'ops'), transcript: { items: ['b', 'more'] } }]
+
+    expect(before).toEqual([{ sessionId: 'a', storedId: 's-a', profile: undefined }, { sessionId: 'b', storedId: 's-b', profile: 'ops' }])
+    expect(conversationOwners(grown, before)).toBe(before)
+  })
+
+  it('gives a new list when a chat opens', () => {
+    const before = conversationOwners([chat('a')], [])
+
+    expect(conversationOwners([chat('a'), chat('c')], before)).toHaveLength(2)
   })
 })

@@ -2,7 +2,7 @@ import { Feather } from '@expo/vector-icons'
 import * as Clipboard from 'expo-clipboard'
 import { useStore } from '@nanostores/react'
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Alert,
@@ -45,6 +45,7 @@ import { RequestCard } from '@/components/request-card'
 import { ScreenPill, ScreenView } from '@/components/screen-view'
 import { SessionActionsSheet } from '@/components/session-actions'
 import { ToolSheet, type ToolTarget } from '@/components/tool-sheet'
+import { ToolCallRow, ToolGroupRow } from '@/components/tool-calls'
 import { VoiceCallScreen, VoiceStrip } from '@/components/voice-call'
 import { SideChatSheet } from '@/components/side-chat'
 import { AgentsCard, WorkSheet, WorkStrip } from '@/components/work-sheet'
@@ -58,10 +59,11 @@ import { type Attachment, sentAttachment, type SentAttachment } from '@/core/att
 import { botOfBotChat } from '@/core/bots'
 import { teachCommand } from '@/core/teach'
 import { activeTrigger, applyCompletion } from '@/core/composer'
-import { duration, headLines, statusWords } from '@/core/format'
+import { headLines, statusWords } from '@/core/format'
 import { modelLabel } from '@/core/models'
 import { screenWork } from '@/core/screen'
-import { finalAnswerKeys, hasToolDetail } from '@/core/tools'
+import { finalAnswerKeys } from '@/core/tools'
+import { groupToolCalls, sameRow, type TimelineRow } from '@/core/tool-groups'
 import { type Delivery, type TranscriptItem } from '@/core/transcript'
 import type { FaceMood } from '@/core/face'
 import { $attachments, addAttachments, type AttachSource, clipboardHasImage, removeAttachment } from '@/store/attachments'
@@ -85,7 +87,6 @@ import { markBotChatRead, $bots, loadBots } from '@/store/bots'
 import { $previews } from '@/store/browser'
 import { unwatchBackground, watchBackground } from '@/store/background'
 import { closeSide } from '@/store/side-chat'
-import { $toolProgress } from '@/store/tool-progress'
 import { $linkState } from '@/store/link'
 import { type AgentRequest, answerInOwnWords } from '@/core/requests'
 import { $requests, answerRequest } from '@/store/requests'
@@ -179,9 +180,10 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
   const keyboardOpen = useKeyboardOpen()
   const { height: windowHeight } = useWindowDimensions()
   const linkState = useStore($linkState)
-  const conversation = useStore($conversations)[sessionId ?? '']
+  // Only this chat: a token in another chat must not draw this screen again.
+  const conversation = useStore($conversations, { keys: [sessionId ?? ''] })[sessionId ?? '']
   const requests = useStore($requests).filter(r => r.sessionId === sessionId)
-  const list = useRef<FlatList<TranscriptItem>>(null)
+  const list = useRef<FlatList<TimelineRow>>(null)
 
   const opened = Boolean(conversation)
 
@@ -316,7 +318,7 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
   const finals = useMemo(() => finalAnswerKeys(transcript?.items ?? [], running), [transcript?.items, running])
   // The list is inverted: the newest row is its first row. It opens at the newest message with
   // only the rows on screen drawn. A list in reading order drew every row of a long chat to get there.
-  const newestFirst = useMemo(() => [...(transcript?.items ?? [])].reverse(), [transcript?.items])
+  const newestFirst = useMemo(() => groupToolCalls(transcript?.items ?? []).reverse(), [transcript?.items])
 
   // Read the position only after the user moved the list. The list also moves while its rows
   // are measured, and that must not count as "the user scrolled up".
@@ -520,7 +522,7 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
               }
               contentContainerStyle={styles.transcript}
               data={newestFirst}
-              initialNumToRender={12}
+              initialNumToRender={8}
               inverted={newestFirst.length > 0}
               keyExtractor={item => item.key}
               keyboardDismissMode="interactive"
@@ -862,14 +864,15 @@ function UserBubble({ text, attached, waiting, teach, onOpen }: { text: string; 
 }
 
 interface RowProps {
-  item: TranscriptItem
+  item: TimelineRow
   /** This row is the answer that ends a turn. Copy and share sit under it. */
   final: boolean
   onOpen: (target: ViewerTarget) => void
   onTool: (tool: ToolTarget) => void
 }
 
-function Row({ item, final, onOpen, onTool }: RowProps) {
+// A row draws again only when it changes. A token of the answer changed every row on screen before.
+const Row = memo(function Row({ item, final, onOpen, onTool }: RowProps) {
   const t = useTheme()
   const bots = useStore($bots)
   const self = botOfChat(useLocalSearchParams<{ profile?: string }>().profile)
@@ -901,41 +904,11 @@ function Row({ item, final, onOpen, onTool }: RowProps) {
     case 'thinking':
       return <Thinking streaming={item.streaming} text={item.text} />
 
-    case 'tool': {
-      const opens = hasToolDetail(item)
-      // The capture of the screen that the tool took: what the agent saw.
-      const capture: SentAttachment[] = item.picture ? [{ name: item.picture.split(/[\\/]/).pop() ?? 'capture', kind: 'image', path: item.picture }] : []
+    case 'tool':
+      return <ToolCallRow item={item} onOpen={onOpen} onTool={onTool} />
 
-      return (
-        <View style={styles.toolBlock}>
-        <Pressable
-          accessibilityHint={opens ? 'Opens the input and the output' : undefined}
-          accessibilityLabel={`${item.name} ${item.detail}`.trim()}
-          accessibilityRole="button"
-          disabled={!opens && item.state !== 'done'}
-          hitSlop={6}
-          onPress={() => onTool(item)}
-          style={({ pressed }) => [styles.tool, pressed && styles.dim]}
-        >
-          {item.state === 'running' ? (
-            <ActivityIndicator color={t.muted} size="small" />
-          ) : (
-            <Feather color={t.green} name="check" size={15} />
-          )}
-          <Text numberOfLines={1} style={[type.small, styles.fill, { color: t.muted }]}>
-            <Text style={{ color: t.ink, fontWeight: '600' }}>{item.name}</Text>
-            {item.detail ? `  ${item.detail}` : ''}
-          </Text>
-          {item.durationS !== undefined ? (
-            <Text style={[type.small, { color: t.muted }]}>{duration(item.durationS)}</Text>
-          ) : null}
-          {opens || item.state === 'done' ? <Feather color={t.muted} name="chevron-right" size={15} /> : null}
-        </Pressable>
-        {item.state === 'running' ? <ToolProgress id={item.toolId} /> : null}
-          {capture.length ? <SentAttachments items={capture} onOpen={index => onOpen({ items: capture, index })} /> : null}
-        </View>
-      )
-    }
+    case 'tools':
+      return <ToolGroupRow group={item} onOpen={onOpen} onTool={onTool} />
 
     case 'output':
       return <CommandOutput command={item.command} text={item.text} />
@@ -950,19 +923,7 @@ function Row({ item, final, onOpen, onTool }: RowProps) {
     case 'limit':
       return <LimitCard limit={item.limit} />
   }
-}
-
-/** How far a long tool call is, as its MCP server reports it. Only this line draws again on each report. */
-function ToolProgress({ id }: { id: string }) {
-  const t = useTheme()
-  const words = useStore($toolProgress, { keys: [id] })[id]
-
-  return words ? (
-    <Text numberOfLines={1} style={[type.small, styles.toolProgress, { color: t.muted }]}>
-      {words}
-    </Text>
-  ) : null
-}
+}, (before, after) => before.final === after.final && before.onOpen === after.onOpen && before.onTool === after.onTool && sameRow(before.item, after.item))
 
 /** The words of a dictation while the user talks. They go into the message field when the user stops. */
 /** The form the agent waits on in this chat, when a form is the one thing it waits on. */
@@ -1056,7 +1017,6 @@ function Thinking({ text, streaming }: { text: string; streaming: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  toolProgress: { paddingLeft: 23, fontVariant: ['tabular-nums'] },
   thinking: { gap: space.sm },
   answer: { gap: space.sm },
   answerActions: { flexDirection: 'row', alignItems: 'center', gap: space.lg, minHeight: 24 },
@@ -1088,7 +1048,6 @@ const styles = StyleSheet.create({
   steer: { minHeight: TOUCH, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: radius.pill },
   dim: { opacity: 0.55 },
   tool: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  toolBlock: { gap: space.sm, alignItems: 'flex-start' },
   requests: { flexGrow: 0, flexShrink: 0 },
   request: { paddingHorizontal: space.md, paddingBottom: space.sm, maxWidth: 760, width: '100%', alignSelf: 'center' },
   completions: {

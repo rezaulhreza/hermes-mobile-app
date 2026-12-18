@@ -29,7 +29,7 @@ import { $wake, setWake } from '@/store/wake'
 import { $work } from '@/store/work'
 import { $pane, $wideOverride } from '@/store/pane'
 
-import { loadSample } from './sample'
+import { loadSample, loadToolChat } from './sample'
 
 const PORT = 8099
 const REDIAL_MS = 1500
@@ -144,6 +144,8 @@ const helpers = {
   router,
   /** Fill the screens with sample data, with no host: see `sample.ts`. */
   sample: loadSample,
+  /** A chat with many tool calls; `true` streams a turn of calls too. */
+  toolChat: loadToolChat,
   /** The requests since the last call, then an empty list. */
   times: () => requestTimes.splice(0),
   /** Run `action`, then count the milliseconds until a text with `sees` is on screen. */
