@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,6 +13,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { GlassSheet, SheetCloseButton } from "@/components/glass";
 import { baseName, type FsEntry, parentPath } from "@/core/workspace";
 import { $preferences } from "@/store/preferences";
 import {
@@ -62,18 +62,13 @@ export function RootSheet({
   const known = new Set(points.map((point) => point.path));
 
   return (
-    <Modal
-      animationType="slide"
-      onRequestClose={onClose}
-      presentationStyle="pageSheet"
-      visible={visible}
-    >
-      <View style={[styles.fill, { backgroundColor: t.bg }]}>
+    <GlassSheet onClose={onClose} visible={visible}>
+      <View style={styles.fill}>
         <View style={styles.head}>
           <Text style={[type.heading, styles.fill, { color: t.ink }]}>
             Open a folder
           </Text>
-          <IconButton icon="x" label="Close" onPress={onClose} />
+          <SheetCloseButton />
         </View>
         {browsing ? (
           <Browser
@@ -142,7 +137,7 @@ export function RootSheet({
           </ScrollView>
         )}
       </View>
-    </Modal>
+    </GlassSheet>
   );
 }
 

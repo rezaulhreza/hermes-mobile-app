@@ -1,8 +1,9 @@
 import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
-import { ActivityIndicator, FlatList, Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { GlassSheet, SheetCloseButton } from '@/components/glass'
 import { botPicture } from '@/core/avatars'
 import { type Bot, botInitials } from '@/core/bots'
 import { folderLine, type ProjectChoice } from '@/core/projects'
@@ -11,7 +12,7 @@ import { $botAvatars } from '@/store/bots'
 import { radius, space, TOUCH, type } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 
-import { IconButton, type IconName } from './ui'
+import { type IconName } from './ui'
 
 interface ButtonProps {
   icon: IconName
@@ -71,11 +72,11 @@ export function ChannelSheet({ visible, sources, active, onPick, onClose }: Shee
   const rows: (string | null)[] = [null, ...[...sources].sort((a, b) => channel(a).label.localeCompare(channel(b).label))]
 
   return (
-    <Modal animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" visible={visible}>
-      <View style={[styles.fill, { backgroundColor: t.bg, paddingBottom: insets.bottom }]}>
+    <GlassSheet onClose={onClose} visible={visible}>
+      <View style={[styles.fill, { paddingBottom: insets.bottom }]}>
         <View style={styles.head}>
           <Text style={[type.heading, styles.fill, { color: t.ink }]}>Channels</Text>
-          <IconButton icon="x" label="Close" onPress={onClose} />
+          <SheetCloseButton />
         </View>
         <FlatList
           data={rows}
@@ -102,7 +103,7 @@ export function ChannelSheet({ visible, sources, active, onPick, onClose }: Shee
           }}
         />
       </View>
-    </Modal>
+    </GlassSheet>
   )
 }
 
@@ -122,11 +123,11 @@ export function ProjectSheet({ visible, projects, active, onPick, onClose }: Pro
   const rows: (ProjectChoice | null)[] = [null, ...(projects ?? [])]
 
   return (
-    <Modal animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" visible={visible}>
-      <View style={[styles.fill, { backgroundColor: t.bg, paddingBottom: insets.bottom }]}>
+    <GlassSheet onClose={onClose} visible={visible}>
+      <View style={[styles.fill, { paddingBottom: insets.bottom }]}>
         <View style={styles.head}>
           <Text style={[type.heading, styles.fill, { color: t.ink }]}>Projects</Text>
-          <IconButton icon="x" label="Close" onPress={onClose} />
+          <SheetCloseButton />
         </View>
         <FlatList
           ListFooterComponent={projects ? null : <ActivityIndicator color={t.muted} style={styles.wait} />}
@@ -163,7 +164,7 @@ export function ProjectSheet({ visible, projects, active, onPick, onClose }: Pro
           }}
         />
       </View>
-    </Modal>
+    </GlassSheet>
   )
 }
 
@@ -184,11 +185,11 @@ export function ProfileSheet({ visible, bots, active, onPick, onClose }: Profile
   const rows: (Bot | null)[] = [null, ...bots]
 
   return (
-    <Modal animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" visible={visible}>
-      <View style={[styles.fill, { backgroundColor: t.bg, paddingBottom: insets.bottom }]}>
+    <GlassSheet onClose={onClose} visible={visible}>
+      <View style={[styles.fill, { paddingBottom: insets.bottom }]}>
         <View style={styles.head}>
           <Text style={[type.heading, styles.fill, { color: t.ink }]}>Profiles</Text>
-          <IconButton icon="x" label="Close" onPress={onClose} />
+          <SheetCloseButton />
         </View>
         <FlatList
           data={rows}
@@ -232,7 +233,7 @@ export function ProfileSheet({ visible, bots, active, onPick, onClose }: Profile
           }}
         />
       </View>
-    </Modal>
+    </GlassSheet>
   )
 }
 

@@ -2,9 +2,10 @@ import { useStore } from '@nanostores/react'
 import { router } from 'expo-router'
 import { Feather } from '@expo/vector-icons'
 import { useEffect, useState } from 'react'
-import { Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native'
+import { Alert, FlatList, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
+import { GlassSheet, SheetCloseButton } from '@/components/glass'
 import { Card, IconButton } from '@/components/ui'
 import { EngineChoices } from '@/components/voice-engines'
 import { DEEPGRAM_VOICES, EXPRESSIVITY, expressivityName, LANGUAGES, languageName, voiceName } from '@/core/live-voice'
@@ -191,11 +192,11 @@ export default function Voice() {
         </Text>
       </ScrollView>
 
-      <Modal animationType="slide" onRequestClose={() => setPicking(null)} presentationStyle="pageSheet" visible={picking === 'language'}>
-        <View style={[styles.fill, { backgroundColor: t.bg }]}>
+      <GlassSheet onClose={() => setPicking(null)} visible={picking === 'language'}>
+        <View style={styles.fill}>
           <View style={[styles.header, styles.sheetHead, { borderBottomColor: t.line }]}>
             <Text style={[type.heading, styles.fill, { color: t.ink }]}>Language</Text>
-            <IconButton icon="x" label="Close" onPress={() => setPicking(null)} />
+            <SheetCloseButton />
           </View>
           <FlatList
             data={LANGUAGES}
@@ -214,13 +215,13 @@ export default function Voice() {
             )}
           />
         </View>
-      </Modal>
+      </GlassSheet>
 
-      <Modal animationType="slide" onRequestClose={() => setPicking(null)} presentationStyle="pageSheet" visible={picking === 'expressivity'}>
-        <View style={[styles.fill, { backgroundColor: t.bg }]}>
+      <GlassSheet onClose={() => setPicking(null)} visible={picking === 'expressivity'}>
+        <View style={styles.fill}>
           <View style={[styles.header, styles.sheetHead, { borderBottomColor: t.line }]}>
             <Text style={[type.heading, styles.fill, { color: t.ink }]}>Expressivity</Text>
-            <IconButton icon="x" label="Close" onPress={() => setPicking(null)} />
+            <SheetCloseButton />
           </View>
           <FlatList
             data={EXPRESSIVITY}
@@ -239,13 +240,13 @@ export default function Voice() {
             )}
           />
         </View>
-      </Modal>
+      </GlassSheet>
 
-      <Modal animationType="slide" onRequestClose={() => setPicking(null)} presentationStyle="pageSheet" visible={picking === 'voice'}>
-        <View style={[styles.fill, { backgroundColor: t.bg }]}>
+      <GlassSheet onClose={() => setPicking(null)} visible={picking === 'voice'}>
+        <View style={styles.fill}>
           <View style={[styles.header, styles.sheetHead, { borderBottomColor: t.line }]}>
             <Text style={[type.heading, styles.fill, { color: t.ink }]}>Voice of Hermes</Text>
-            <IconButton icon="x" label="Close" onPress={() => setPicking(null)} />
+            <SheetCloseButton />
           </View>
           <FlatList
             data={DEEPGRAM_VOICES}
@@ -267,7 +268,7 @@ export default function Voice() {
             )}
           />
         </View>
-      </Modal>
+      </GlassSheet>
     </SafeAreaView>
   )
 }

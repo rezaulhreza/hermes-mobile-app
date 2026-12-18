@@ -1,8 +1,9 @@
 import * as Clipboard from 'expo-clipboard'
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { GlassSheet, SheetCloseButton } from '@/components/glass'
 import { duration } from '@/core/format'
 import { diffLines, type DiffLineKind, type ToolDetail, toolPicture } from '@/core/tools'
 import { loadToolOutput } from '@/store/chat'
@@ -10,7 +11,6 @@ import { localCopy } from '@/store/preview'
 import { lineOf, MONO, type Palette, radius, space, type } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 
-import { IconButton } from './ui'
 
 export interface ToolTarget extends ToolDetail {
   toolId: string
@@ -76,8 +76,8 @@ function Sheet({ tool, storedId, profile, onClose }: { tool: ToolTarget; storedI
   }, [missing, storedId, tool.toolId, profile])
 
   return (
-    <Modal animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" visible>
-      <View style={[styles.fill, { backgroundColor: t.bg }]}>
+    <GlassSheet onClose={onClose}>
+      <View style={styles.fill}>
         <View style={[styles.head, { borderBottomColor: t.line }]}>
           <View style={styles.fill}>
             <Text numberOfLines={1} style={[type.label, { color: t.ink }]}>
@@ -87,7 +87,7 @@ function Sheet({ tool, storedId, profile, onClose }: { tool: ToolTarget; storedI
               {tool.state === 'running' ? 'Running…' : tool.durationS !== undefined ? `Done in ${duration(tool.durationS)}` : 'Done'}
             </Text>
           </View>
-          <IconButton icon="x" label="Close" onPress={onClose} />
+          <SheetCloseButton />
         </View>
 
         <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + space.xl }]}>
@@ -118,7 +118,7 @@ function Sheet({ tool, storedId, profile, onClose }: { tool: ToolTarget; storedI
           )}
         </ScrollView>
       </View>
-    </Modal>
+    </GlassSheet>
   )
 }
 

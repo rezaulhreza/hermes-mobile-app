@@ -1,7 +1,8 @@
 import { Feather } from '@expo/vector-icons'
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 
+import { GlassSheet, SheetCloseButton } from '@/components/glass'
 import type { SentAttachment } from '@/core/attachments'
 import type { Bot } from '@/core/bots'
 import type { TextPart } from '@/core/mentions'
@@ -20,7 +21,7 @@ import { SentAttachments } from './attachments'
 import { BotAvatar } from './bot-sheet'
 import { Markdown } from './markdown'
 import { ToolSheet, type ToolTarget } from './tool-sheet'
-import { Button, IconButton } from './ui'
+import { Button } from './ui'
 
 const READ_MS = 2500
 
@@ -124,13 +125,13 @@ export function RoundSheet({ round, bots, marked, onStop, onStopTurn, onClose }:
   const items = work && work.taskId === (taskId ?? '') ? work.items : null
 
   return (
-    <Modal animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" visible>
-      <View style={[styles.fill, { backgroundColor: t.bg }]}>
+    <GlassSheet onClose={onClose}>
+      <View style={styles.fill}>
         <View style={[styles.head, { borderBottomColor: t.line }]}>
           <Text numberOfLines={1} style={[type.heading, styles.fill, { color: t.ink }]}>
             Activity
           </Text>
-          <IconButton icon="x" label="Close" onPress={onClose} />
+          <SheetCloseButton />
         </View>
         <ScrollView contentContainerStyle={styles.body}>
           <View style={[styles.turns, { backgroundColor: t.paper, borderColor: t.line }]}>
@@ -210,7 +211,7 @@ export function RoundSheet({ round, bots, marked, onStop, onStopTurn, onClose }:
         <ToolSheet onClose={() => setTool(null)} profile={member} storedId={session || undefined} tool={tool} />
         <AttachmentViewer onClose={() => setViewing(null)} target={viewing} />
       </View>
-    </Modal>
+    </GlassSheet>
   )
 }
 

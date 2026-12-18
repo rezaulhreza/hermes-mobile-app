@@ -1,12 +1,12 @@
 import { createContext, useContext, useState } from 'react'
-import { FlatList, Image, Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
+import { FlatList, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { GlassSheet, SheetCloseButton } from '@/components/glass'
 import { siteIconUrl, siteName, type Source } from '@/core/sources'
 import { fade, space, TOUCH, type } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 
-import { IconButton } from './ui'
 
 /** Opens the list of sources of the answer at one address. An answer gives it to the pills in its text. */
 export const OpenSource = createContext<(url: string) => void>(url => void Linking.openURL(url))
@@ -82,11 +82,11 @@ export function SourcesSheet({ sources, at, onClose }: { sources: readonly Sourc
   const insets = useSafeAreaInsets()
 
   return (
-    <Modal animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" visible>
-      <View style={[styles.fill, { backgroundColor: t.bg, paddingBottom: insets.bottom }]}>
+    <GlassSheet onClose={onClose}>
+      <View style={[styles.fill, { paddingBottom: insets.bottom }]}>
         <View style={[styles.head, { borderBottomColor: t.line }]}>
           <Text style={[type.heading, styles.fill, { color: t.ink }]}>Sources</Text>
-          <IconButton icon="x" label="Close" onPress={onClose} />
+          <SheetCloseButton />
         </View>
         <FlatList
           data={sources}
@@ -112,7 +112,7 @@ export function SourcesSheet({ sources, at, onClose }: { sources: readonly Sourc
           )}
         />
       </View>
-    </Modal>
+    </GlassSheet>
   )
 }
 

@@ -2,9 +2,10 @@ import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
 import { router } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { GlassSheet, SheetCloseButton } from '@/components/glass'
 import { type Blueprint, blueprintDefaults, blueprintMissing, CATCH_UP_CHOICES, type CatchUpChoice, catchUpChoice, catchUpValue, deliveryLabel, type Schedule, scheduleLine, type ScheduleRun } from '@/core/cron'
 import { faultWords, relativeTime } from '@/core/format'
 import { parseWhen, type When, whenProblem, whenText } from '@/core/when'
@@ -29,7 +30,7 @@ import { useTheme } from '@/theme/use-theme'
 import { BotAvatar } from './bot-sheet'
 import { type Choice, ChoiceRow, ChoiceSheet } from './choice'
 import { Markdown } from './markdown'
-import { Button, Field, IconButton } from './ui'
+import { Button, Field } from './ui'
 import { WhenPicker } from './when-picker'
 
 /**
@@ -71,19 +72,19 @@ export function SheetFrame({ title, onClose, children }: { title: string; onClos
   const insets = useSafeAreaInsets()
 
   return (
-    <Modal animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" visible>
-      <View style={[styles.fill, { backgroundColor: t.bg }]}>
+    <GlassSheet onClose={onClose}>
+      <View style={styles.fill}>
         <View style={[styles.header, styles.sheetHeader, { borderBottomColor: t.line }]}>
           <Text numberOfLines={1} style={[type.heading, styles.fill, { color: t.ink }]}>
             {title}
           </Text>
-          <IconButton icon="x" label="Close" onPress={onClose} />
+          <SheetCloseButton />
         </View>
         <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]} keyboardShouldPersistTaps="handled">
           {children}
         </ScrollView>
       </View>
-    </Modal>
+    </GlassSheet>
   )
 }
 

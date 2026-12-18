@@ -1,9 +1,10 @@
 import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Linking, Modal, Pressable, RefreshControl, ScrollView, SectionList, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, SectionList, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { GlassSheet, SheetCloseButton } from '@/components/glass'
 import { diffLines, type DiffLineKind } from '@/core/tools'
 import { baseName, type GitBranch, type GitWorktree, changeGroups, commitLabel, commitProblem, type GitFile, statusWord } from '@/core/workspace'
 import {
@@ -258,8 +259,8 @@ function DiffSheet({ file, onClose, onRevert }: { file: GitFile | null; onClose:
   const insets = useSafeAreaInsets()
 
   return (
-    <Modal animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" visible={Boolean(file)}>
-      <View style={[styles.fill, { backgroundColor: t.bg, paddingBottom: insets.bottom }]}>
+    <GlassSheet onClose={onClose} visible={Boolean(file)}>
+      <View style={[styles.fill, { paddingBottom: insets.bottom }]}>
         <View style={styles.head}>
           <View style={styles.fill}>
             <Text numberOfLines={1} style={[type.label, { color: t.ink }]}>
@@ -270,12 +271,12 @@ function DiffSheet({ file, onClose, onRevert }: { file: GitFile | null; onClose:
             </Text>
           </View>
           {file ? <IconButton icon="rotate-ccw" label="Throw the changes away" onPress={() => onRevert(file)} /> : null}
-          <IconButton icon="x" label="Close" onPress={onClose} />
+          <SheetCloseButton />
         </View>
         {/* One body for one file: it asks for its diff when it mounts and holds it only while the sheet is open. */}
         {file ? <DiffBody file={file} key={`${file.staged}:${file.path}`} /> : null}
       </View>
-    </Modal>
+    </GlassSheet>
   )
 }
 
