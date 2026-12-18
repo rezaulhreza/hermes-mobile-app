@@ -296,23 +296,51 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
   // only the rows on screen drawn. A list in reading order drew every row of a long chat to get there.
   const newestFirst = useMemo(() => groupToolCalls(transcript?.items ?? []).reverse(), [transcript?.items])
 
+  // Where the list came to rest after the user moved it.
+  const restingAt = useRef({ offset: 0, away: false, dragging: false })
+
   // Read the position only after the user moved the list. The list also moves while its rows
   // are measured, and that must not count as "the user scrolled up".
   const onUserScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     // In an inverted list the newest message is at offset 0.
     const away = event.nativeEvent.contentOffset.y > END_SLACK
 
+    restingAt.current = { offset: event.nativeEvent.contentOffset.y, away, dragging: false }
     setAwayFromEnd(away)
   }
 
   // A finger on the list holds the rows still at once. Without it, each streamed piece moved the
   // rows under the finger until the drag ended, and the user could not scroll back while it streamed.
-  const onDragStart = () => setAwayFromEnd(true)
+  const onDragStart = () => {
+    restingAt.current = { ...restingAt.current, away: true, dragging: true }
+    setAwayFromEnd(true)
+  }
+
 
   const toEnd = () => {
+    restingAt.current = { offset: 0, away: false, dragging: false }
     setAwayFromEnd(false)
     list.current?.scrollToOffset({ offset: 0, animated: true })
   }
+
+  const olderRead = conversation?.history?.offset
+
+  // An older page came while the user reads away from the newest message. The list keeps the place
+  // to hold from the last time its row count changed, and that was while the place was not held: it
+  // then moves its window of drawn rows one row down and waits for a scroll before it draws again.
+  // The rows at the top of the screen stayed blank until the finger moved. A scroll of one point
+  // lets it draw them; the text the user reads does not move.
+  useEffect(() => {
+    const { offset, away, dragging } = restingAt.current
+
+    if (olderRead === undefined || !away || dragging) {
+      return
+    }
+
+    const frame = requestAnimationFrame(() => list.current?.scrollToOffset({ offset: Math.max(0, offset - 1), animated: false }))
+
+    return () => cancelAnimationFrame(frame)
+  }, [olderRead])
   const attachments = useStore($attachments)[sessionId ?? '']
   const staged = attachments ?? NO_ATTACHMENTS
   const [adding, setAdding] = useState(false)
