@@ -1,11 +1,13 @@
 import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
-import { router, useFocusEffect } from 'expo-router'
+import { useFocusEffect } from 'expo-router'
 import { setStatusBarStyle } from 'expo-status-bar'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Appearance, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { GlassButton } from '@/components/glass'
+import { ScreenHeader } from '@/components/screen-header'
 import { TerminalView, type TerminalViewHandle } from '@/components/terminal/terminal-view'
 import { cursorBytes, newShellId, SHELL_KEYS, type ShellInfo, shellLabel, withControl } from '@/core/shell'
 import { tap } from '@/native/haptics'
@@ -150,21 +152,14 @@ export default function TerminalScreen() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.fill, { backgroundColor: c.bg }]}>
-      <View style={styles.head}>
-        {/* A small mark, not a button shape: the touch area is still 44 points with its slop. */}
-        <Pressable accessibilityLabel="Leave terminal mode" accessibilityRole="button" hitSlop={8} onPress={() => router.back()} style={styles.close}>
-          <Feather color={c.muted} name="chevron-down" size={20} />
-        </Pressable>
-        <View style={styles.fill}>
-          <Text style={[type.heading, { color: c.ink }]}>Terminal</Text>
-          <Text ellipsizeMode="head" numberOfLines={1} style={[styles.mono, { color: c.muted }]}>
-            {shell?.cwd ?? root ?? 'Home folder'}
-          </Text>
-        </View>
-        <Pressable accessibilityLabel="New shell" accessibilityRole="button" hitSlop={8} onPress={() => (tap(), startShell())} style={styles.close}>
-          <Feather color={c.ink} name="plus" size={20} />
-        </Pressable>
-      </View>
+      <ScreenHeader
+        leave="close"
+        scheme="dark"
+        subtitle={shell?.cwd ?? root ?? 'Home folder'}
+        subtitlePath
+        title="Terminal"
+        trailing={<GlassButton icon="plus" label="New shell" onPress={() => (tap(), startShell())} scheme="dark" />}
+      />
 
       {listed.length ? (
         <ScrollView contentContainerStyle={styles.tabs} horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} style={styles.tabBar}>
@@ -285,8 +280,6 @@ export default function TerminalScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm },
-  close: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
   mono: { fontFamily: MONO, fontSize: 12 },
   tabBar: { flexGrow: 0 },
   tabs: { gap: space.xs, paddingHorizontal: space.md, paddingBottom: space.sm },
