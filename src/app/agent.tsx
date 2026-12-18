@@ -7,17 +7,17 @@
 import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
 import { router, useLocalSearchParams } from 'expo-router'
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ActivityIndicator, Alert, FlatList, type ListRenderItem, StyleSheet, Text, TextInput, View } from 'react-native'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, type ListRenderItem, Platform, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { FilterIcon } from '@/components/agents/filter-icon'
 import { ThinkingDots } from '@/components/agents/marks'
 import { AgentFace, ChatRow, DayHeading } from '@/components/agents/rows'
-import { NewChatField } from '@/components/agents/new-chat-field'
 import { useMinute } from '@/components/agents/use-minute'
 import { useStable } from '@/components/agents/use-stable'
 import { BotSheet } from '@/components/bot-sheet'
+import { Composer, type ComposerHandle } from '@/components/composer/composer'
 import { GlassButton, GlassPill, GlassView, NativeMenu, ScrollFade } from '@/components/glass'
 import { SessionActionsSheet } from '@/components/session-actions'
 import { Notice } from '@/components/ui'
@@ -28,12 +28,13 @@ import { rowProfile, type SessionRow, workWords } from '@/core/sessions'
 import { tap } from '@/native/haptics'
 import { $agentChats, clearAgentChats, loadAgentChats, loadMoreAgentChats } from '@/store/agent-chats'
 import { $botRead, $bots } from '@/store/bots'
-import { createConversation, sendDraft } from '@/store/chat'
+import { createConversation, sendDraft, type SendMode } from '@/store/chat'
 import { $asking, $homeView, setHomeView } from '@/store/home'
 import { $linkState } from '@/store/link'
 import { openChat } from '@/store/pane'
 import { $liveSessions, $sessions, $sessionWork, updateSession } from '@/store/sessions'
 import { space, type } from '@/theme/tokens'
+import { useKeyboardOpen } from '@/theme/use-keyboard'
 import { useTheme } from '@/theme/use-theme'
 
 const TOP_BAR = 60
@@ -220,13 +221,7 @@ export default function AgentScreen() {
         </GlassView>
       </View>
 
-      {/*
-        COMPOSER SLOT. The shared Composer (src/components/composer/composer.tsx on
-        work/dictation-live-98cd7b) goes here in the place of NewChatField:
-        <Composer placeholder={`New chat with ${title}`} onSend={start} />
-        NewChatField has the same two props, so the merge swaps this one element.
-      */}
-      <NewChatField disabled={linkState !== 'open'} onSend={start} placeholder={`New chat with ${title}`} style={[styles.composer, { bottom: insets.bottom + space.sm }]} />
+      <NewChatComposer agentKey={key} bots={bots} linkOpen={linkState === 'open'} onStart={start} title={title} />
 
       <SessionActionsSheet
         onBranched={storedId => openChat({ id: storedId, profile: (acting && rowProfile(acting)) || undefined })}
@@ -240,6 +235,70 @@ export default function AgentScreen() {
   )
 }
 
+const NO_ATTACHMENTS: never[] = []
+const NO_PLUGINS: string[] = []
+const nothing = () => undefined
+
+/**
+ * The shared composer at the bottom of the screen. Typing or dictating there starts a chat with the
+ * agent and opens it. Its own component, so the keyboard and the field draw it and not the list.
+ */
+const NewChatComposer = memo(function NewChatComposer({
+  agentKey,
+  bots,
+  linkOpen,
+  title,
+  onStart
+}: {
+  agentKey: string | undefined
+  bots: ReturnType<typeof $bots.get>
+  linkOpen: boolean
+  title: string
+  onStart: (text: string) => Promise<void>
+}) {
+  const insets = useSafeAreaInsets()
+  const keyboardOpen = useKeyboardOpen()
+  const composer = useRef<ComposerHandle>(null)
+
+  const onSend = useStable((text: string, _mode: SendMode) => {
+    if (!text.trim()) {
+      return false
+    }
+
+    // The field empties at once; on a fault the words come back so nothing is lost.
+    onStart(text).catch(error => {
+      composer.current?.set(text)
+      say(error)
+    })
+
+    return true
+  })
+
+  return (
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'position' : undefined} pointerEvents="box-none" style={styles.composer}>
+      <View style={{ marginBottom: keyboardOpen ? space.md : Math.max(insets.bottom - 10, space.md) }}>
+        <Composer
+          adding={false}
+          bots={bots}
+          linkOpen={linkOpen}
+          onOpenAttachment={nothing}
+          onRemoveAttachment={nothing}
+          onSend={onSend}
+          onStopTurn={nothing}
+          placeholder={`New chat with ${title}`}
+          plugins={NO_PLUGINS}
+          ref={composer}
+          running={false}
+          self={agentKey}
+          sessionId={null}
+          staged={NO_ATTACHMENTS}
+          startsChat
+        />
+      </View>
+    </KeyboardAvoidingView>
+  )
+})
+
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   loading: { paddingTop: space.xxl, alignItems: 'center' },
@@ -252,5 +311,5 @@ const styles = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: space.sm, height: SEARCH, borderRadius: SEARCH / 2, paddingLeft: space.lg, paddingRight: 4 },
   searchField: { flex: 1, fontSize: 16, height: SEARCH },
   searchButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  composer: { position: 'absolute', left: space.lg, right: space.lg }
+  composer: { position: 'absolute', left: 0, right: 0, bottom: 0 }
 })

@@ -32,6 +32,8 @@ export interface ComposerProps {
   placeholder: string
   /** The conversation, for the completions of `/` and `@`. Null before its session exists. */
   sessionId: string | null
+  /** No conversation yet, and Send starts one (the screen of one agent). Without it Send waits for the session. */
+  startsChat?: boolean
   /** The link to the host is open: the microphone, Live voice and Send work. */
   linkOpen: boolean
   /** The agent works on a turn: a message can wait for the turn or steer it, and an empty field can stop it. */
@@ -47,7 +49,8 @@ export interface ComposerProps {
   plugins: readonly string[]
   /** Send the field. True: it went, and the field is emptied. */
   onSend: (text: string, mode: SendMode) => boolean
-  onToggleAdding: () => void
+  /** Open or close the attachment list. Absent: the screen takes no attachments, and the plus is not shown. */
+  onToggleAdding?: () => void
   onOpenAttachment: (index: number) => void
   onRemoveAttachment: (id: string) => void
   onStopTurn: () => void
@@ -64,6 +67,7 @@ export const Composer = memo(function Composer({
   ref,
   placeholder,
   sessionId,
+  startsChat = false,
   linkOpen,
   running,
   staged,
@@ -96,7 +100,7 @@ export const Composer = memo(function Composer({
 
   const hasContent = draft.trim().length > 0 || staged.some(item => item.state === 'ready')
   const uploading = staged.some(item => item.state === 'uploading')
-  const canSend = Boolean(sessionId) && linkOpen && hasContent && !uploading
+  const canSend = (Boolean(sessionId) || startsChat) && linkOpen && hasContent && !uploading
 
   const [completions, setCompletions] = useState<Completions | null>(null)
   const trigger = useMemo(() => activeTrigger(draft), [draft])
@@ -140,7 +144,7 @@ export const Composer = memo(function Composer({
   // During a turn a plain message can wait for the turn (send) or join it (steer).
   const canSteer = running && canSend && !staged.length && !draft.trimStart().startsWith('/')
 
-  const plus = (
+  const plus = onToggleAdding && (
     <RoundButton disabled={!sessionId || !linkOpen} icon={adding ? 'x' : 'plus'} label={adding ? 'Close the attachment list' : 'Add a photo or a file'} onPress={onToggleAdding} size={dictating ? 40 : PILL_BUTTON} />
   )
 
