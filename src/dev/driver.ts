@@ -30,6 +30,7 @@ import { $work } from '@/store/work'
 import { $pane, $wideOverride } from '@/store/pane'
 
 import { loadSample, loadToolChat } from './sample'
+import { streamTurn, watchFrames } from './stream-sim'
 
 // Two Simulators on one machine both dial 8099, and the first app to dial wins. A build made with
 // EXPO_PUBLIC_DRIVE_PORT dials that port instead; run the script with the same DRIVE_PORT.
@@ -148,6 +149,10 @@ const helpers = {
   sample: loadSample,
   /** A chat with many tool calls; `true` streams a turn of calls too. */
   toolChat: loadToolChat,
+  /** Play a streamed turn with tool calls into an open chat, and count the slow frames: see `stream-sim.ts`. */
+  streamTurn,
+  /** Count the slow frames from now until the returned function is called. */
+  watchFrames,
   /** The requests since the last call, then an empty list. */
   times: () => requestTimes.splice(0),
   /** Run `action`, then count the milliseconds until a text with `sees` is on screen. */
