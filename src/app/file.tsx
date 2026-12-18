@@ -1,10 +1,12 @@
-import { router, useLocalSearchParams } from 'expo-router'
+import { useLocalSearchParams } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
+import { GlassButton } from '@/components/glass'
+import { leaveScreen, ScreenHeader } from '@/components/screen-header'
 import { CodeText } from '@/components/markdown'
-import { IconButton, Notice } from '@/components/ui'
+import { Notice } from '@/components/ui'
 import { fileSize } from '@/core/format'
 import { baseName, editProblem, type TextFile } from '@/core/workspace'
 import { readFile, saveFile } from '@/store/workspace'
@@ -68,29 +70,27 @@ export default function FileScreen() {
     if (changed) {
       Alert.alert('Leave without saving?', 'Your changes to this file are lost.', [
         { text: 'Stay', style: 'cancel' },
-        { text: 'Leave', style: 'destructive', onPress: () => router.back() }
+        { text: 'Leave', style: 'destructive', onPress: () => leaveScreen('/file') }
       ])
     } else {
-      router.back()
+      leaveScreen('/file')
     }
   }
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.fill, { backgroundColor: t.bg }]}>
-      <View style={[styles.header, { borderBottomColor: t.line }]}>
-        <IconButton icon="chevron-left" label="Back" onPress={leave} />
-        <View style={styles.fill}>
-          <Text numberOfLines={1} style={[type.label, { color: t.ink }]}>
-            {baseName(path)}
-          </Text>
-          <Text ellipsizeMode="head" numberOfLines={1} style={[type.small, { color: t.muted }]}>
-            {file ? `${fileSize(file.byteSize)}${changed ? '  ·  not saved' : ''}` : path}
-          </Text>
-        </View>
-        {saving ? <ActivityIndicator color={t.muted} /> : null}
-        {file && !refusal && !editing ? <IconButton icon="edit-2" label="Edit the file" onPress={() => setEditing(true)} /> : null}
-        {editing ? <IconButton disabled={!changed || saving} filled icon="check" label="Save the file" onPress={save} /> : null}
-      </View>
+      <ScreenHeader
+        onLeave={leave}
+        subtitle={file ? `${fileSize(file.byteSize)}${changed ? '  ·  not saved' : ''}` : undefined}
+        title={baseName(path)}
+        trailing={
+          <>
+            {saving ? <ActivityIndicator color={t.muted} /> : null}
+            {file && !refusal && !editing ? <GlassButton icon="edit-2" label="Edit the file" onPress={() => setEditing(true)} /> : null}
+            {editing ? <GlassButton disabled={!changed || saving} icon="check" label="Save the file" onPress={save} primary /> : null}
+          </>
+        }
+      />
 
       {failure ? (
         <Notice detail={failure} icon="alert-triangle" title="Could not read the file" />
@@ -130,7 +130,6 @@ export default function FileScreen() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingBottom: space.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   refusal: { paddingHorizontal: space.lg, paddingTop: space.md },
   mono: { fontFamily: MONO, fontSize: 12, lineHeight: lineOf(18), padding: space.lg },
   editor: { flex: 1, fontFamily: MONO, fontSize: 13, lineHeight: lineOf(19), padding: space.lg }
