@@ -39,6 +39,7 @@ import {
 } from '@/core/live-voice'
 import { type GptLiveStatus, liveHistory } from '@/core/gpt-live'
 import { requestSummary } from '@/core/requests'
+import { dictationFaultLine } from '@/core/dictation'
 import { CALL_QUIET_LINE, type CallPhase, callQuietTooLong, DICTATION_QUIET_MS, dictationQuietNotice, speakable } from '@/core/voice'
 import { duplexAudio } from '@/native/duplex-audio'
 
@@ -1009,17 +1010,23 @@ export async function dictate(): Promise<string> {
       return ''
     }
 
+    // The microphone is open and its frames are kept: the user can talk now.
+    $dictation.set('listening')
+    // A stop before the speech engine exists keeps what was said: the engine takes it when it starts.
+    let stopAsked = false
+    finishDictation = () => {
+      stopAsked = true
+    }
+
     // Whether the host writes the words down live. A busy host answers late: the
     // microphone is open already, and the words then come when the user stops.
     if (!host) {
       await Promise.race([loadEngines().catch(() => undefined), wait(HOST_WAIT_MS)])
     }
 
-    if ($dictation.get() !== 'starting') {
+    if (dictationRun !== mine || $dictation.get() === 'off') {
       return ''
     }
-
-    $dictation.set('listening')
 
     return await new Promise<string>(resolve => {
       endDictation = resolve
@@ -1033,9 +1040,9 @@ export async function dictate(): Promise<string> {
       const words = (partial = '') => [...said, partial.trim()].filter(Boolean).join(' ')
       const done = () => resolve(words())
       // A microphone that gives no sound, or goes quiet, ends the listen with what was said.
-      // The user gets one line above the field, not a fault screen.
+      // The user gets one line at the microphone, not a fault screen.
       dictationFault = message => {
-        $dictationNotice.set(`Dictation stopped: ${message}. Tap the microphone to try again.`)
+        $dictationNotice.set(dictationFaultLine(message))
         done()
       }
       // A listen that hears nothing does not hold the microphone open for ever. The words said so far are kept.
@@ -1080,9 +1087,9 @@ export async function dictate(): Promise<string> {
         stopWord: () => undefined,
         changed: () => undefined,
         // A host that does not answer must not throw away the words the user already said,
-        // and must not open a fault screen. Say why above the field and keep the words.
+        // and must not open a fault screen. Say why at the microphone and keep the words.
         lost: text => {
-          $dictationNotice.set(`Dictation stopped: ${text}`)
+          $dictationNotice.set(dictationFaultLine(text))
           done()
         }
       }, DICTATION_PREROLL_FRAMES, true)
@@ -1119,6 +1126,10 @@ export async function dictate(): Promise<string> {
       listeners.push({ remove: () => clearInterval(micWatch) })
       void localEars.start()
       early.splice(0).forEach(item => localEars.frame(item.pcm, item.level))
+
+      if (stopAsked) {
+        finishDictation?.()
+      }
     })
   } finally {
     clearTimeout(idle ?? undefined)
@@ -1168,8 +1179,24 @@ const MIC_RESTARTS_MAX = 2
 /** Time between the stop and the start of a restarted microphone. */
 const MIC_RESTART_PAUSE_MS = 150
 
+/** End a dictation with no words. */
 export function cancelDictation(): void {
-  endDictation?.('')
+  if (endDictation) {
+    endDictation('')
+  } else if ($dictation.get() !== 'off') {
+    // The microphone opens, or the host is asked what it can do: the dictation stops there.
+    $dictation.set('off')
+  }
+}
+
+/**
+ * Ask the host what speech engines it has before the first dictation, so the tap on the
+ * microphone does not wait for that answer. A host that does not answer is asked again at the tap.
+ */
+export function prepareDictation(): void {
+  if (!host && currentApi()) {
+    void loadEngines().catch(() => undefined)
+  }
 }
 
 const READ_STEP_MS = 200
