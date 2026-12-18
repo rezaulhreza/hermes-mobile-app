@@ -185,22 +185,24 @@ export function diffLines(diff: string): { kind: DiffLineKind; text: string }[] 
  * not the short lines between tool calls. Copy and share sit under these.
  */
 export function finalAnswerKeys(items: readonly { kind: string; key: string; streaming?: boolean }[], running: boolean): Set<string> {
-  const keys = new Set<string>()
+  const found: string[] = []
+  // The kind of the next row that counts, read from the end: notices and command output do not end a turn.
+  let next: string | null = null
 
-  items.forEach((item, index) => {
-    if (item.kind !== 'assistant' || item.streaming) {
-      return
-    }
-
-    const next = items.slice(index + 1).find(other => other.kind !== 'notice' && other.kind !== 'output')
+  for (let index = items.length - 1; index >= 0; index -= 1) {
+    const item = items[index]
 
     // The last row of a turn in flight can still grow into more work.
-    if (next ? next.kind === 'user' || next.kind === 'arrival' : !running) {
-      keys.add(item.key)
+    if (item.kind === 'assistant' && !item.streaming && (next ? next === 'user' || next === 'arrival' : !running)) {
+      found.push(item.key)
     }
-  })
 
-  return keys
+    if (item.kind !== 'notice' && item.kind !== 'output') {
+      next = item.kind
+    }
+  }
+
+  return new Set(found.reverse())
 }
 
 /** "42% · Indexing files", "3 of 10", or the message alone: how far a long call of a tool is. Empty when the host said nothing usable. */

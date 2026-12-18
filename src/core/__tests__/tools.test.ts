@@ -92,6 +92,15 @@ describe('finalAnswerKeys', () => {
     expect([...finalAnswerKeys(items, true)]).toEqual(['a2'])
     expect([...finalAnswerKeys([{ kind: 'assistant', key: 'a', streaming: true }], false)]).toEqual([])
   })
+
+  it('reads a long chat in one pass', () => {
+    const long = Array.from({ length: 40_000 }, (_, index) => ({ kind: index % 2 ? 'assistant' : 'user', key: `k${index}` }))
+    const start = performance.now()
+
+    expect(finalAnswerKeys(long, false).size).toBe(20_000)
+    // One pass is a few milliseconds; a pass for each row was seconds.
+    expect(performance.now() - start).toBeLessThan(60)
+  })
 })
 
 describe('toolPicture', () => {
