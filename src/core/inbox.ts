@@ -208,3 +208,22 @@ export function inboxCounts(requests: number, failed: number, running: number, d
 export function inboxShows(filter: InboxFilter): { need: boolean; failed: boolean; running: boolean; done: boolean } {
   return { need: filter === 'all' || filter === 'need', failed: filter === 'all' || filter === 'need', running: filter === 'all' || filter === 'running', done: filter === 'all' || filter === 'bots' }
 }
+
+export interface ConversationOwner {
+  sessionId: string
+  storedId: string
+  profile?: string
+}
+
+/**
+ * Which bot owns each open chat, for the faces of the request cards. The last
+ * list comes back while no chat opened, closed or changed bot, so a token of an
+ * answer does not draw the inbox again.
+ */
+export function conversationOwners(conversations: readonly ConversationOwner[], last: readonly ConversationOwner[]): readonly ConversationOwner[] {
+  const next = conversations.map(({ sessionId, storedId, profile }) => ({ sessionId, storedId, profile }))
+  const same =
+    next.length === last.length && next.every((owner, index) => owner.sessionId === last[index].sessionId && owner.storedId === last[index].storedId && owner.profile === last[index].profile)
+
+  return same ? last : next
+}

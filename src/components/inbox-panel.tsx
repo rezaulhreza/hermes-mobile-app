@@ -35,7 +35,7 @@ import {
 import type { AgentRequest } from '@/core/requests'
 import { tap } from '@/native/haptics'
 import { $bots } from '@/store/bots'
-import { $conversations } from '@/store/chat'
+import { $conversationOwners } from '@/store/chat'
 import { $schedules } from '@/store/cron'
 import { $finished, clearFinished } from '@/store/inbox'
 import { openChat } from '@/store/pane'
@@ -150,7 +150,7 @@ function Panel({ onClose, leave, t }: { onClose: () => void; leave: (go: () => v
   const live = useStore($liveSessions)
   const work = useStore($sessionWork)
   const finished = useStore($finished)
-  const conversations = useStore($conversations)
+  const owners = useStore($conversationOwners)
   const [filter, setFilter] = useState<InboxFilter>('all')
   const main = bots.find(bot => bot.isDefault)?.name ?? 'default'
 
@@ -159,7 +159,6 @@ function Panel({ onClose, leave, t }: { onClose: () => void; leave: (go: () => v
   const done = useMemo(() => finishedItems(finished, bots), [finished, bots])
   const counts = inboxCounts(requests.length, failed.length, running.length, done.length)
   const shows = inboxShows(filter)
-  const owners = useMemo(() => Object.values(conversations).map(item => ({ sessionId: item.sessionId, storedId: item.storedId, profile: item.profile })), [conversations])
 
   const go = (item: InboxItem) => {
     const target = item.target

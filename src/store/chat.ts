@@ -5,7 +5,7 @@
  */
 
 import { router } from 'expo-router'
-import { atom, map } from 'nanostores'
+import { atom, computed, map } from 'nanostores'
 
 import type {
   CompleteSlashResult,
@@ -24,6 +24,7 @@ import type {
 import { type Attachment, promptWithAttachments, type SentAttachment, sentAttachment } from '@/core/attachments'
 import { phoneAction, type PhoneAction, phoneBlock, phoneCompletions } from '@/core/commands'
 import { HISTORY_PAGE, type HistoryPage, historyPagePath, oldestRowId, pageMessages, rowsBefore } from '@/core/history-page'
+import { type ConversationOwner, conversationOwners } from '@/core/inbox'
 import { EMPTY_QUEUE, enqueue, leaveQueue, pauseQueue, promoteQueued, type Queue, type QueuedMessage, removeQueued, resumeQueue, takeNext } from '@/core/queue'
 import { SESSION_SOURCE } from '@/core/sessions'
 import { promptSurface } from '@/core/prompt-surface'
@@ -83,6 +84,13 @@ export interface HistoryState {
 }
 
 export const $conversations = map<Record<string, Conversation>>({})
+
+/** Which bot owns each open chat. Changes only when a chat opens, closes or changes bot, not on each token. */
+export const $conversationOwners = computed($conversations, (() => {
+  let last: readonly ConversationOwner[] = []
+
+  return (all: Record<string, Conversation>) => (last = conversationOwners(Object.values(all), last))
+})())
 
 function patch(sessionId: string, change: (conversation: Conversation) => Conversation): void {
   const current = $conversations.get()[sessionId]
