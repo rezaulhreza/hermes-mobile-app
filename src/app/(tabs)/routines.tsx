@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
-import { router, useFocusEffect } from 'expo-router'
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
 import { useCallback, useEffect, useState } from 'react'
 import { ActivityIndicator, Alert, type LayoutChangeEvent, Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native'
 import Animated, { Easing, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSpring, withTiming } from 'react-native-reanimated'
@@ -37,6 +37,16 @@ export default function Routines() {
   const [failure, setFailure] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [adding, setAdding] = useState(false)
+  // Search's "New routine" opens this tab with `add`: the new routine sheet shows until it closes.
+  const { add } = useLocalSearchParams<{ add?: string }>()
+  const closeAdding = () => {
+    setAdding(false)
+
+    if (add) {
+      router.setParams({ add: undefined })
+    }
+  }
+
   const [now, setNow] = useState(() => Date.now())
   // The switch moves at once; the list of the host says the truth when it answers.
   const [turning, setTurning] = useState<Record<string, boolean>>({})
@@ -215,7 +225,7 @@ export default function Routines() {
         />
       )}
 
-      {adding ? <NewScheduleSheet onClose={() => setAdding(false)} /> : null}
+      {adding || add ? <NewScheduleSheet onClose={closeAdding} /> : null}
     </SafeAreaView>
   )
 }
@@ -286,7 +296,7 @@ function markStyle(mark: DayMark, t: Palette) {
   }
 }
 
-/** A lime ring that grows from the dot of a run in flight. None under reduce motion. */
+/** A ring that grows from the dot of a run in flight. None under reduce motion. */
 function Ring({ t }: { t: Palette }) {
   const reduce = useReducedMotion()
   const beat = useSharedValue(0)

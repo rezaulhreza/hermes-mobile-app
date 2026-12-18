@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native'
 import { WebView, type WebViewMessageEvent } from 'react-native-webview'
 
 import type { CursorKey } from '@/core/shell'
-import { dark } from '@/theme/tokens'
+import { dark, fade } from '@/theme/tokens'
 
 import { FIT_JS, XTERM_CSS, XTERM_JS } from './xterm.generated'
 
@@ -37,7 +37,7 @@ const GLUE = `(function () {
     lineHeight: 1.15,
     cursorBlink: true,
     scrollback: 5000,
-    theme: { background: '${c.bg}', foreground: '#d7dce3', cursor: '${c.accentFill}', cursorAccent: '${c.bg}', selectionBackground: 'rgba(198, 244, 50, 0.3)' }
+    theme: { background: '${c.bg}', foreground: '${c.ink}', cursor: '${c.ink}', cursorAccent: '${c.bg}', selectionBackground: '${fade(c.unread, 0.35)}' }
   });
   var fit = new FitAddon.FitAddon();
   term.loadAddon(fit);

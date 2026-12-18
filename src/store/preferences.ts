@@ -26,6 +26,8 @@ export interface Preferences {
   pinnedBoards: Record<string, string[]>
   /** The bots open on the Chats home, by workspace id. A workspace with nothing saved opens its first bot. */
   openBots: Record<string, string[]>
+  /** The Apps tiles pinned to the tab bar, by workspace id. */
+  pinnedApps: Record<string, string[]>
 }
 
 export type AppearanceChoice = 'system' | 'light' | 'dark'
@@ -36,7 +38,7 @@ function applyAppearance(choice: AppearanceChoice): void {
 }
 
 const STORAGE_KEY = 'hermes.preferences'
-const DEFAULTS: Preferences = { engine: 'auto', wake: false, roots: [], appearance: 'system', speaker: true, captions: true, pinnedBoards: {}, openBots: {} }
+const DEFAULTS: Preferences = { engine: 'auto', wake: false, roots: [], appearance: 'system', speaker: true, captions: true, pinnedBoards: {}, openBots: {}, pinnedApps: {} }
 const ENGINES: readonly string[] = ['auto', 'deepgram', 'relay', 'gpt-live']
 
 export const $preferences = atom<Preferences>(DEFAULTS)
@@ -53,7 +55,8 @@ export async function loadPreferences(): Promise<void> {
       speaker: stored.speaker !== false,
       captions: stored.captions !== false,
       pinnedBoards: listsOf(stored.pinnedBoards),
-      openBots: listsOf(stored.openBots)
+      openBots: listsOf(stored.openBots),
+      pinnedApps: listsOf(stored.pinnedApps)
     })
     applyAppearance($preferences.get().appearance)
   } catch {

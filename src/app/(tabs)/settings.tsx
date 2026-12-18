@@ -67,75 +67,11 @@ export default function Settings() {
         <Text style={[type.small, styles.section, { color: t.muted }]}>For the agent</Text>
         <Card style={styles.card}>
           <Pressable
-            accessibilityHint="Every bot, its sections and group chats, and a new bot"
-            accessibilityLabel="Bots"
-            accessibilityRole="button"
-            onPress={() => router.push('/bots')}
-            style={({ pressed }) => [styles.row, pressed && { backgroundColor: t.soft }]}
-          >
-            <Feather color={t.muted} name="users" size={20} />
-            <View style={styles.fill}>
-              <Text style={[type.label, { color: t.ink }]}>Bots</Text>
-              <Text numberOfLines={1} style={[type.small, { color: t.muted }]}>
-                Every bot, its sections and group chats, and a new bot
-              </Text>
-            </View>
-            <Feather color={t.muted} name="chevron-right" size={20} />
-          </Pressable>
-          <Pressable
-            accessibilityHint="The tasks of the bots, in columns"
-            accessibilityLabel="Board"
-            accessibilityRole="button"
-            onPress={() => router.push('/kanban')}
-            style={({ pressed }) => [styles.row, { borderTopColor: t.line, borderTopWidth: StyleSheet.hairlineWidth }, pressed && { backgroundColor: t.soft }]}
-          >
-            <Feather color={t.muted} name="columns" size={20} />
-            <View style={styles.fill}>
-              <Text style={[type.label, { color: t.ink }]}>Board</Text>
-              <Text numberOfLines={1} style={[type.small, { color: t.muted }]}>
-                The tasks of the bots, in columns
-              </Text>
-            </View>
-            <Feather color={t.muted} name="chevron-right" size={20} />
-          </Pressable>
-          <Pressable
-            accessibilityHint="The logins, cards and addresses Hermes may use in its own browser"
-            accessibilityLabel="Logins and cards"
-            accessibilityRole="button"
-            onPress={() => router.push('/vault')}
-            style={({ pressed }) => [styles.row, { borderTopColor: t.line, borderTopWidth: StyleSheet.hairlineWidth }, pressed && { backgroundColor: t.soft }]}
-          >
-            <Feather color={t.muted} name="key" size={20} />
-            <View style={styles.fill}>
-              <Text style={[type.label, { color: t.ink }]}>Logins and cards</Text>
-              <Text numberOfLines={1} style={[type.small, { color: t.muted }]}>
-                What Hermes signs in and pays with in its own browser
-              </Text>
-            </View>
-            <Feather color={t.muted} name="chevron-right" size={20} />
-          </Pressable>
-          <Pressable
-            accessibilityHint="Connect a model provider and choose the default model"
-            accessibilityLabel="Providers and models"
-            accessibilityRole="button"
-            onPress={() => router.push('/providers')}
-            style={({ pressed }) => [styles.row, { borderTopColor: t.line, borderTopWidth: StyleSheet.hairlineWidth }, pressed && { backgroundColor: t.soft }]}
-          >
-            <Feather color={t.muted} name="cpu" size={20} />
-            <View style={styles.fill}>
-              <Text style={[type.label, { color: t.ink }]}>Providers and models</Text>
-              <Text numberOfLines={1} style={[type.small, { color: t.muted }]}>
-                What your agent thinks with, and the default model
-              </Text>
-            </View>
-            <Feather color={t.muted} name="chevron-right" size={20} />
-          </Pressable>
-          <Pressable
             accessibilityHint="The secrets of your Hermes host"
             accessibilityLabel="API keys"
             accessibilityRole="button"
             onPress={() => router.push('/keys')}
-            style={({ pressed }) => [styles.row, { borderTopColor: t.line, borderTopWidth: StyleSheet.hairlineWidth }, pressed && { backgroundColor: t.soft }]}
+            style={({ pressed }) => [styles.row, pressed && { backgroundColor: t.soft }]}
           >
             <Feather color={t.muted} name="lock" size={20} />
             <View style={styles.fill}>
@@ -158,54 +94,6 @@ export default function Settings() {
               <Text style={[type.label, { color: t.ink }]}>Skills and tools</Text>
               <Text numberOfLines={1} style={[type.small, { color: t.muted }]}>
                 What each bot can do, bot by bot
-              </Text>
-            </View>
-            <Feather color={t.muted} name="chevron-right" size={20} />
-          </Pressable>
-          <Pressable
-            accessibilityHint="Linear, Notion and the other apps a bot can use after one sign-in"
-            accessibilityLabel="Connected apps"
-            accessibilityRole="button"
-            onPress={() => router.push('/connectors')}
-            style={({ pressed }) => [styles.row, { borderTopColor: t.line, borderTopWidth: StyleSheet.hairlineWidth }, pressed && { backgroundColor: t.soft }]}
-          >
-            <Feather color={t.muted} name="grid" size={20} />
-            <View style={styles.fill}>
-              <Text style={[type.label, { color: t.ink }]}>Connected apps</Text>
-              <Text numberOfLines={1} style={[type.small, { color: t.muted }]}>
-                Linear, Notion and more, after one sign-in
-              </Text>
-            </View>
-            <Feather color={t.muted} name="chevron-right" size={20} />
-          </Pressable>
-          <Pressable
-            accessibilityHint="How you talk with your agent: Live voice and the wake word"
-            accessibilityLabel="Voice"
-            accessibilityRole="button"
-            onPress={() => router.push('/voice')}
-            style={({ pressed }) => [styles.row, { borderTopColor: t.line, borderTopWidth: StyleSheet.hairlineWidth }, pressed && { backgroundColor: t.soft }]}
-          >
-            <Feather color={t.muted} name="mic" size={20} />
-            <View style={styles.fill}>
-              <Text style={[type.label, { color: t.ink }]}>Voice</Text>
-              <Text numberOfLines={1} style={[type.small, { color: t.muted }]}>
-                Live voice and the wake word
-              </Text>
-            </View>
-            <Feather color={t.muted} name="chevron-right" size={20} />
-          </Pressable>
-          <Pressable
-            accessibilityHint="The state of Hermes, its usage, its logs and its care"
-            accessibilityLabel="The host"
-            accessibilityRole="button"
-            onPress={() => router.push('/ops')}
-            style={({ pressed }) => [styles.row, { borderTopColor: t.line, borderTopWidth: StyleSheet.hairlineWidth }, pressed && { backgroundColor: t.soft }]}
-          >
-            <Feather color={t.muted} name="activity" size={20} />
-            <View style={styles.fill}>
-              <Text style={[type.label, { color: t.ink }]}>The host</Text>
-              <Text numberOfLines={1} style={[type.small, { color: t.muted }]}>
-                State, usage, background work, logs, care
               </Text>
             </View>
             <Feather color={t.muted} name="chevron-right" size={20} />

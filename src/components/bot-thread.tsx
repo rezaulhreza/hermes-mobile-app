@@ -38,7 +38,7 @@ export function BotThread({
   children
 }: {
   open: boolean
-  /** The bot works now: a lime pulse runs down its thread line. */
+  /** The bot works now: a pulse runs down its thread line. */
   live: boolean
   head: (progress: SharedValue<number>) => ReactNode
   children: ReactNode
@@ -95,8 +95,9 @@ export function BotThread({
   )
 }
 
-/** A lime light that runs down the thread line of a bot at work. None under reduce motion. */
+/** A light of the primary colour that runs down the thread line of a bot at work. None under reduce motion. */
 function Pulse({ height }: { height: SharedValue<number> }) {
+  const t = useTheme()
   const reduce = useReducedMotion()
   const run = useSharedValue(0)
 
@@ -120,9 +121,9 @@ function Pulse({ height }: { height: SharedValue<number> }) {
       <Svg height={40} width={4}>
         <Defs>
           <LinearGradient id="pulse" x1="0" x2="0" y1="0" y2="1">
-            <Stop offset="0" stopColor="#c6f432" stopOpacity={0} />
-            <Stop offset="0.5" stopColor="#c6f432" stopOpacity={1} />
-            <Stop offset="1" stopColor="#c6f432" stopOpacity={0} />
+            <Stop offset="0" stopColor={t.accentFill} stopOpacity={0} />
+            <Stop offset="0.5" stopColor={t.accentFill} stopOpacity={1} />
+            <Stop offset="1" stopColor={t.accentFill} stopOpacity={0} />
           </LinearGradient>
         </Defs>
         <Rect fill="url(#pulse)" height={40} rx={2} width={4} />
