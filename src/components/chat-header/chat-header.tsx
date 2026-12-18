@@ -132,6 +132,8 @@ export const ChatHeader = memo(function ChatHeader({ sessionId, storedId, profil
     () => chatMenuItems({ pinned: Boolean(row?.pinned), archived: Boolean(row?.archived), botChat: Boolean(botChat), holdsScreen }),
     [row?.pinned, row?.archived, botChat, holdsScreen]
   )
+  // The same element on each draw, so the memoised sheet does not draw with the header.
+  const sheetFace = useMemo(() => (headBot ? <BotAvatar bot={headBot} size={30} t={t} /> : null), [headBot, t])
   // The face moves while a turn runs, with one mood for the whole turn: a mood for each tool step made it flicker.
   const mood = head.running ? 'think' : 'idle'
 
@@ -170,7 +172,7 @@ export const ChatHeader = memo(function ChatHeader({ sessionId, storedId, profil
         archived={Boolean(row?.archived)}
         botChat={Boolean(botChat)}
         byline={[agent !== title ? agent : '', startedWords(row?.started_at)].filter(Boolean).join(' · ')}
-        face={headBot ? <BotAvatar bot={headBot} size={30} t={t} /> : null}
+        face={sheetFace}
         holdsScreen={holdsScreen}
         model={head.model}
         onAct={onSheetAct}

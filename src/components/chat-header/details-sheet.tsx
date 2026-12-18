@@ -55,18 +55,21 @@ export const ChatDetailsSheet = memo(function ChatDetailsSheet(props: ChatDetail
 
   return (
     <Modal animationType="slide" onDismiss={props.onDismiss} onRequestClose={props.onClose} presentationStyle="pageSheet" visible={props.visible}>
-      <View style={[styles.fill, { backgroundColor: t.bg }]}>{props.visible ? <Body {...props} /> : null}</View>
+      {/* The modal mounts its content only while it is on screen. The body stays while the sheet slides down. */}
+      <View style={[styles.fill, { backgroundColor: t.bg }]}>
+        <Body {...props} />
+      </View>
     </Modal>
   )
 })
 
-function Body({ sessionId, title, byline, face, model, reasoning, pinned, archived, botChat, holdsScreen, profileOf, onAct, onOpen, onClose }: ChatDetailsSheetProps) {
+function Body({ visible, sessionId, title, byline, face, model, reasoning, pinned, archived, botChat, holdsScreen, profileOf, onAct, onOpen, onClose }: ChatDetailsSheetProps) {
   const t = useTheme()
   const [facts, setFacts] = useState<UsageFacts>(NO_FACTS)
 
-  // One read when the sheet opens. A late answer after the sheet closed is dropped.
+  // One read each time the sheet opens. A late answer after the sheet closed is dropped.
   useEffect(() => {
-    if (!sessionId) {
+    if (!sessionId || !visible) {
       return
     }
 
@@ -79,7 +82,7 @@ function Body({ sessionId, title, byline, face, model, reasoning, pinned, archiv
     return () => {
       live = false
     }
-  }, [sessionId])
+  }, [sessionId, visible])
 
   const onExport = useMemo(() => (id: string) => onAct(id as ChatMenuId), [onAct])
   const card = { backgroundColor: fade(t.ink, 0.06), borderColor: t.glassEdge }
