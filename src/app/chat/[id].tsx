@@ -487,8 +487,10 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
               // the first row after the newest: the newest row is the one that grows, and its own start
               // never moves, so holding it let the rows slide under the finger.
               maintainVisibleContentPosition={awayFromEnd ? HOLD_READING_PLACE : undefined}
-              // The list is upside down: its footer is above the oldest row on screen.
-              ListFooterComponent={conversation?.history?.loading ? <ActivityIndicator color={t.muted} style={styles.older} /> : null}
+              // The list is upside down: its footer is above the oldest row on screen. It keeps its height
+              // once the chat reads pages: the spinner left in the same frame the older rows came, and the
+              // rows mount a few a frame, so the list was shorter for a moment and the top jumped down.
+              ListFooterComponent={conversation?.history ? <OlderSpace loading={conversation.history.loading} /> : null}
               // Few rows a frame: when the newest row grows very tall, the list mounts older rows in batches,
               // and eight long rows in one frame were a stall.
               maxToRenderPerBatch={3}
@@ -676,6 +678,17 @@ const DELIVERY_LABEL: Record<Delivery, string> = {
   steered: 'Steered into the running turn.',
   redirected: 'Redirected the turn.',
   dropped: 'Not sent. The turn was stopped first.'
+}
+
+/** The room above the oldest row while the chat reads older pages. The spinner shows in it; the room stays. */
+function OlderSpace({ loading }: { loading: boolean }) {
+  const t = useTheme()
+
+  return (
+    <View style={styles.older}>
+      <ActivityIndicator animating={loading} color={t.muted} hidesWhenStopped={false} style={!loading && styles.hidden} />
+    </View>
+  )
 }
 
 /** The sign of a running turn, under the last message: the animated mark and what the agent does now. */
@@ -901,6 +914,7 @@ const styles = StyleSheet.create({
   dock: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   fill: { flex: 1 },
   older: { paddingVertical: space.lg },
+  hidden: { opacity: 0 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   working: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm },
   statusText: { flexShrink: 1 },
