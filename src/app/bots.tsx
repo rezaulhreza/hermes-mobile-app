@@ -31,7 +31,7 @@ const say = (error: unknown) => Alert.alert('That did not work', error instanceo
 /**
  * The bots of this Hermes: each one an agent with its own role. A tap opens
  * the one long conversation with that bot. A long press opens what it is.
- * The Chats home groups the chats by bot; this screen, behind More, keeps
+ * The Chats home groups the chats by bot; this screen, in Apps, keeps
  * what the home does not: sections, pinned bots, group chats and a new bot.
  */
 export default function Bots() {
