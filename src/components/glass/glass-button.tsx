@@ -63,7 +63,7 @@ export const GlassButton = memo(function GlassButton({ icon, children, label, on
         {primary ? (
           <Animated.View style={[styles.centre, shape, { backgroundColor: t.accentFill }]}>{content}</Animated.View>
         ) : (
-          <GlassView interactive style={[styles.centre, shape]}>
+          <GlassView pointerEvents="none" style={[styles.centre, shape]}>
             {content}
           </GlassView>
         )}

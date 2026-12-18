@@ -9,7 +9,9 @@
  * - "Reduce transparency" on: a plain `paper` surface.
  *
  * Props: every `View` prop, plus `interactive` (the system glass reacts to a
- * touch; use it on a button) and `edge` (a hairline edge, on by default).
+ * touch) and `edge` (a hairline edge, on by default). Caution: interactive
+ * glass takes the touch itself, so a Pressable around it gets no press. Inside
+ * a button give the glass `pointerEvents="none"` and leave `interactive` off.
  * Give the shape (`borderRadius`) in `style`: the glass follows it.
  */
 

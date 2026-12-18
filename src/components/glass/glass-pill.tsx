@@ -32,7 +32,7 @@ export interface GlassPillProps {
 
 export const GlassPill = memo(function GlassPill({ children, label, onPress, height = 48, style }: GlassPillProps) {
   const body = (
-    <GlassView interactive={!!onPress} style={[styles.pill, { height, borderRadius: height / 2 }]}>
+    <GlassView pointerEvents={onPress ? 'none' : undefined} style={[styles.pill, { height, borderRadius: height / 2 }]}>
       {children}
     </GlassView>
   )
