@@ -19,7 +19,7 @@
 
 import { useStore } from '@nanostores/react'
 import { memo, useCallback, useMemo, useRef, useState } from 'react'
-import { Platform, StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { BotAvatar } from '@/components/bot-sheet'
@@ -86,7 +86,7 @@ export const ChatHeader = memo(function ChatHeader({ sessionId, storedId, profil
     [opened, listRow, head.storedId, head.title, profile]
   )
 
-  // An action of the sheet that opens another view runs once the sheet is gone: iOS shows one sheet at a time.
+  // An action of the sheet that opens another view runs once the sheet has slid away (`onDismiss`).
   const after = useRef<(() => void) | null>(null)
   const runAfter = useCallback(() => {
     const next = after.current
@@ -98,13 +98,8 @@ export const ChatHeader = memo(function ChatHeader({ sessionId, storedId, profil
     (next: () => void) => {
       after.current = next
       setDetails(false)
-
-      // Android has no dismiss event of a modal.
-      if (Platform.OS !== 'ios') {
-        runAfter()
-      }
     },
-    [runAfter]
+    []
   )
 
   const onRenameField = useCallback(() => setRenaming(true), [])
