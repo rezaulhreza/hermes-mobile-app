@@ -48,6 +48,18 @@ interface Fiber {
   stateNode?: unknown
 }
 
+interface ScrollMetrics {
+  offset: number
+  contentLength: number
+  visibleLength: number
+}
+
+interface ScrollingList {
+  scrollToOffset?: (to: { offset: number; animated: boolean }) => void
+  _scrollMetrics?: ScrollMetrics
+  _listRef?: { _scrollMetrics?: ScrollMetrics }
+}
+
 interface DevToolsHook {
   renderers: Map<number, unknown>
   getFiberRoots: (id: number) => Set<{ current: Fiber }>
@@ -160,17 +172,17 @@ const helpers = {
   topLoad: async (ms = 500) => {
     const list = fibers()
       .flatMap(fiber => {
-        const node = fiber.stateNode as { scrollToOffset?: (to: { offset: number; animated: boolean }) => void; _scrollMetrics?: { offset: number; contentLength: number; visibleLength: number } } | null | undefined
+        const node = fiber.stateNode as ScrollingList | null | undefined
 
         return typeof node?.scrollToOffset === 'function' ? [node] : []
       })
       .at(-1)
+    // A FlatList keeps the position in the VirtualizedList it wraps.
+    const metrics = list?._scrollMetrics ?? list?._listRef?._scrollMetrics
 
-    if (!list?._scrollMetrics) {
+    if (!list || !metrics) {
       return 'no list'
     }
-
-    const metrics = list._scrollMetrics
 
     list.scrollToOffset?.({ offset: 1e7, animated: false })
     await new Promise(resolve => setTimeout(resolve, 600))
