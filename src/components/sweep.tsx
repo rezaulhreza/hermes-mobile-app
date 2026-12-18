@@ -4,7 +4,7 @@ import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, w
 
 import { type Palette, space } from '@/theme/tokens'
 
-/** A thin bar with a lime light that runs across it: work in flight. Under reduce motion the bar is lit and still. */
+/** A thin bar with a light that runs across it: work in flight. Under reduce motion the bar is lit and still. */
 export function Sweep({ t }: { t: Palette }) {
   const reduce = useReducedMotion()
   const run = useSharedValue(0)

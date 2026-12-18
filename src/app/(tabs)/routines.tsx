@@ -286,7 +286,7 @@ function markStyle(mark: DayMark, t: Palette) {
   }
 }
 
-/** A lime ring that grows from the dot of a run in flight. None under reduce motion. */
+/** A ring that grows from the dot of a run in flight. None under reduce motion. */
 function Ring({ t }: { t: Palette }) {
   const reduce = useReducedMotion()
   const beat = useSharedValue(0)
