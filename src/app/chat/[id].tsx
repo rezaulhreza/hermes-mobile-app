@@ -41,6 +41,7 @@ import { MentionText } from '@/components/mention-text'
 import { SourcesButton, SourcesSheet } from '@/components/sources'
 import { ModelSheet } from '@/components/model-sheet'
 import { ChatHeader, chatHeaderSpace, type ChatPlace, useEvent } from '@/components/chat-header'
+import { Fold } from '@/components/fold'
 import { ScrollFade } from '@/components/glass'
 import { PreviewPane, PreviewPill } from '@/components/preview-pane'
 import { BackgroundPanel } from '@/components/background-panel'
@@ -469,7 +470,9 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
               ListHeaderComponent={
                 <>
                   {sessionId ? <AgentsCard running={running} sessionId={sessionId} storedId={conversation?.storedId} /> : null}
-                  {running ? <Working status={transcript?.status ?? null} /> : null}
+                  <Fold open={running}>
+                    <Working status={transcript?.status ?? null} />
+                  </Fold>
                   {newestFirst.length > 0 ? <DockSpace height={dockHeight} /> : null}
                 </>
               }
