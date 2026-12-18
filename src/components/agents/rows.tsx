@@ -12,7 +12,7 @@ import Swipeable from 'react-native-gesture-handler/Swipeable'
 
 import { BotFace } from '@/components/bot-face'
 import { BotAvatar } from '@/components/bot-sheet'
-import { NativeMenu } from '@/components/glass'
+import { GlassButton, NativeMenu } from '@/components/glass'
 import type { Bot } from '@/core/bots'
 import { defaultLook } from '@/core/avatars'
 import type { FaceMood } from '@/core/face'
@@ -54,6 +54,9 @@ export interface AgentHeaderProps {
   onMenu: (key: string, id: string) => void
 }
 
+/** The round glass button of an agent's menu. */
+const MENU_BUTTON = 38
+
 /** The header of one agent: tap the face or name for its screen, the chevron folds, "…" opens its menu. */
 export const AgentHeader = memo(function AgentHeader({ agentKey, bot, title, state, mood, unread, needsYou, line, open, view, onToggle, onOpen, onMenu }: AgentHeaderProps) {
   const t = useTheme()
@@ -84,11 +87,6 @@ export const AgentHeader = memo(function AgentHeader({ agentKey, bot, title, sta
         </View>
         {unread ? <UnreadBadge count={unread} /> : null}
       </Pressable>
-      <NativeMenu items={items} onSelect={id => onMenu(agentKey, id)} title={title}>
-        <View accessibilityLabel={`Options for ${title}`} accessibilityRole="button" style={styles.iconButton}>
-          <Feather color={t.muted} name="more-horizontal" size={20} />
-        </View>
-      </NativeMenu>
       <Pressable
         accessibilityLabel={open ? `Fold ${title}` : `Unfold ${title}`}
         accessibilityRole="button"
@@ -99,6 +97,9 @@ export const AgentHeader = memo(function AgentHeader({ agentKey, bot, title, sta
       >
         <FoldChevron colour={t.muted} open={open} />
       </Pressable>
+      <NativeMenu items={items} onSelect={id => onMenu(agentKey, id)} title={title}>
+        <GlassButton icon="more-horizontal" label={`Options for ${title}`} size={MENU_BUTTON} />
+      </NativeMenu>
     </View>
   )
 })

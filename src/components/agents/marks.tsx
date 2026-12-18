@@ -77,9 +77,9 @@ export const UnreadBadge = memo(function UnreadBadge({ count }: { count: number 
   )
 })
 
-/** A chevron that points right when shut and down when open. */
+/** A chevron that points down when shut (it opens downwards) and up when open. */
 export const FoldChevron = memo(function FoldChevron({ open, colour }: { open: boolean; colour: string }) {
-  return <Feather color={colour} name={open ? 'chevron-down' : 'chevron-right'} size={18} />
+  return <Feather color={colour} name={open ? 'chevron-up' : 'chevron-down'} size={18} />
 })
 
 const styles = StyleSheet.create({
