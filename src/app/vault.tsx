@@ -341,14 +341,6 @@ function AddSheet({ onClose }: { onClose: () => void }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    paddingHorizontal: space.md,
-    paddingBottom: space.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth
-  },
   content: { padding: space.lg, gap: space.lg, maxWidth: 760, width: '100%', alignSelf: 'center' },
   group: { gap: space.sm },
   heading: { fontWeight: '700' },
