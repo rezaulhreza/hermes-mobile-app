@@ -486,7 +486,9 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
               maintainVisibleContentPosition={awayFromEnd ? HOLD_READING_PLACE : undefined}
               // The list is upside down: its footer is above the oldest row on screen.
               ListFooterComponent={conversation?.history?.loading ? <ActivityIndicator color={t.muted} style={styles.older} /> : null}
-              maxToRenderPerBatch={8}
+              // Few rows a frame: when the newest row grows very tall, the list mounts older rows in batches,
+              // and eight long rows in one frame were a stall.
+              maxToRenderPerBatch={3}
               // The end of an upside-down list is its oldest row: read the page before it.
               onEndReached={() => sessionId && void loadOlderHistory(sessionId)}
               onEndReachedThreshold={1.5}
