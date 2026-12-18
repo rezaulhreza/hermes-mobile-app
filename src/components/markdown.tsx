@@ -1,9 +1,10 @@
-import { createContext, memo, useContext, useMemo, useState } from 'react'
-import { Image, Linking, ScrollView, type StyleProp, StyleSheet, Text, type TextStyle, View } from 'react-native'
+import { createContext, memo, useContext, useEffect, useMemo, useState } from 'react'
+import { Image, Linking, Pressable, ScrollView, type StyleProp, StyleSheet, Text, type TextStyle, View } from 'react-native'
 
 import { type CodeTokenKind, highlightCode } from '@/core/highlight'
 import { type Block, columnWidths, parseMarkdown, type Span } from '@/core/markdown'
 import type { TextPart } from '@/core/mentions'
+import { CODE_PREVIEW_LINES, codePreview, firstShown, nextShown } from '@/core/reveal'
 import { answerSources, cardLines } from '@/core/sources'
 import { fade, lineOf, MONO, type Palette, radius, space, type } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
@@ -30,6 +31,18 @@ const Mentions = createContext<MentionSplit | null>(null)
  */
 export const Markdown = memo(function Markdown({ text, muted = false, mentions = null }: { text: string; muted?: boolean; mentions?: MentionSplit | null }) {
   const blocks = useMemo(() => parseMarkdown(text), [text])
+  // A long answer is drawn a few blocks a frame (see core/reveal), so mounting it never holds one frame.
+  const [shown, setShown] = useState(() => firstShown(blocks.length))
+
+  useEffect(() => {
+    if (shown >= blocks.length) {
+      return
+    }
+
+    const frame = requestAnimationFrame(() => setShown(count => nextShown(count, blocks.length)))
+
+    return () => cancelAnimationFrame(frame)
+  }, [shown, blocks.length])
   // The address of the source that was tapped, while the list of sources is up.
   const [source, setSource] = useState<string | null>(null)
 
@@ -37,7 +50,7 @@ export const Markdown = memo(function Markdown({ text, muted = false, mentions =
     <OpenSource.Provider value={setSource}>
       <Mentions.Provider value={mentions}>
         <View style={styles.blocks}>
-          {blocks.map((block, index) => (
+          {(shown >= blocks.length ? blocks : blocks.slice(0, shown)).map((block, index) => (
             <BlockView after={blocks[index - 1]?.kind} block={block} key={index} muted={muted} />
           ))}
         </View>
@@ -47,7 +60,8 @@ export const Markdown = memo(function Markdown({ text, muted = false, mentions =
   )
 })
 
-function BlockView({ block, muted, after }: { block: Block; muted: boolean; /** The kind of the block before this one. */ after?: Block['kind'] }) {
+// Memoised: each step of a reveal, and each streamed piece, draws only the blocks that changed.
+const BlockView = memo(function BlockView({ block, muted, after }: { block: Block; muted: boolean; /** The kind of the block before this one. */ after?: Block['kind'] }) {
   const t = useTheme()
   const colour = muted ? t.muted : t.ink
 
@@ -90,15 +104,7 @@ function BlockView({ block, muted, after }: { block: Block; muted: boolean; /** 
       )
 
     case 'code':
-      return (
-        <View style={[styles.code, { backgroundColor: t.soft }]}>
-          {block.language ? <Text style={[styles.language, { color: t.muted }]}>{block.language}</Text> : null}
-          {/* Code scrolls sideways: wrapping it would break its indentation. */}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            <CodeText language={block.language} style={styles.codeText} text={block.text} />
-          </ScrollView>
-        </View>
-      )
+      return <CodeBlock language={block.language} text={block.text} />
 
     case 'math':
     case 'diagram':
@@ -132,6 +138,29 @@ function BlockView({ block, muted, after }: { block: Block; muted: boolean; /** 
     case 'card':
       return <Card card={block} colour={colour} first={after !== 'card'} />
   }
+})
+
+/** A code block. A long one shows its first lines and a button for the rest: 200 lines of coloured code are a heavy first draw. */
+function CodeBlock({ text, language }: { text: string; language: string | null }) {
+  const t = useTheme()
+  const [whole, setWhole] = useState(false)
+  const preview = useMemo(() => codePreview(text), [text])
+  const cut = !whole && preview.hidden > 0
+
+  return (
+    <View style={[styles.code, { backgroundColor: t.soft }]}>
+      {language ? <Text style={[styles.language, { color: t.muted }]}>{language}</Text> : null}
+      {/* Code scrolls sideways: wrapping it would break its indentation. */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        <CodeText language={language} style={styles.codeText} text={cut ? preview.text : text} />
+      </ScrollView>
+      {cut ? (
+        <Pressable accessibilityRole="button" hitSlop={6} onPress={() => setWhole(true)} style={({ pressed }) => [styles.showAll, { borderTopColor: t.line }, pressed && { backgroundColor: t.line }]}>
+          <Text style={[type.label, { color: t.ink }]}>Show all {preview.hidden + CODE_PREVIEW_LINES} lines</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  )
 }
 
 /** One result: its picture at the left, its words at the right. Results that follow each other have a line between them and no box. */
@@ -265,6 +294,7 @@ const styles = StyleSheet.create({
   code: { borderRadius: radius.md, overflow: 'hidden' },
   language: { fontSize: 12, fontWeight: '600', paddingHorizontal: space.md, paddingTop: space.sm },
   codeText: { fontFamily: MONO, fontSize: 13, lineHeight: lineOf(19), padding: space.md },
+  showAll: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderTopWidth: StyleSheet.hairlineWidth },
   inlineCode: { fontFamily: MONO, fontSize: 14 },
   strong: { fontWeight: '700' },
   em: { fontStyle: 'italic' },
