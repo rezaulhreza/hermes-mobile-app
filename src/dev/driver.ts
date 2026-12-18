@@ -163,6 +163,8 @@ const helpers = {
   toolChat: loadToolChat,
   /** Play a streamed turn with tool calls into an open chat, and count the slow frames: see `stream-sim.ts`. */
   streamTurn,
+  /** A page of older history for an open chat, as a host sends it: see `sample.ts`. */
+  olderPage,
   /**
    * Scroll the chat to its top, load an older page there (see `olderPage`) and
    * follow the scroll position on every frame: the content the user reads must
