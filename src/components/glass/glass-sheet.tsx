@@ -16,8 +16,8 @@
  * - `edge`: `bottom` (default) or `top` (the panel drops from the top and covers the status bar).
  * - `label`: what the dim says to a screen reader.
  *
- * A control inside that closes the sheet calls `useSheetClose()`, so the sheet
- * slides away before `onClose`. A parent that sets `visible` to false gets the
+ * A control inside that closes the sheet calls `useSheetClose()` (or is a
+ * `SheetCloseButton`), so the sheet slides away before `onClose`. A parent that sets `visible` to false gets the
  * same motion. A parent that unmounts the sheet removes it at once.
  *
  * Why not a native page sheet: its content is drawn on an opaque system
@@ -33,6 +33,7 @@ import Animated, { Easing, interpolate, useAnimatedStyle, useReducedMotion, useS
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { scheduleOnRN } from 'react-native-worklets'
 
+import { IconButton } from '@/components/ui'
 import { resistDrag, settleSheet, type SheetDetent, type SheetEdge, sheetSize } from '@/core/sheet'
 import { useTheme } from '@/theme/use-theme'
 
@@ -50,6 +51,11 @@ const CloseContext = createContext<() => void>(() => undefined)
 /** Closes the sheet this control is in: it slides away, then the sheet's `onClose` runs. */
 export function useSheetClose(): () => void {
   return useContext(CloseContext)
+}
+
+/** The round "x" in the head of a sheet. It slides the sheet away. */
+export function SheetCloseButton({ label = 'Close' }: { label?: string }) {
+  return <IconButton icon="x" label={label} onPress={useSheetClose()} />
 }
 
 export interface GlassSheetProps {
