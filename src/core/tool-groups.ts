@@ -138,3 +138,19 @@ export function groupToolCalls(items: readonly TranscriptItem[]): TimelineRow[] 
 
   return rows
 }
+
+/**
+ * The row draws the same as before. A group is made again on each change of
+ * the transcript; it is the same row while its calls are the same objects.
+ */
+export function sameRow(a: TimelineRow, b: TimelineRow): boolean {
+  if (a === b) {
+    return true
+  }
+
+  if (a.kind !== 'tools' || b.kind !== 'tools' || a.key !== b.key || a.calls.length !== b.calls.length) {
+    return false
+  }
+
+  return a.calls.every((call, index) => call === b.calls[index])
+}

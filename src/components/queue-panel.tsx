@@ -16,7 +16,7 @@ const ICON = 18
  */
 export function QueuePanel({ sessionId, onEdit }: { sessionId: string; onEdit: (text: string) => void }) {
   const t = useTheme()
-  const conversation = useStore($conversations)[sessionId]
+  const conversation = useStore($conversations, { keys: [sessionId] })[sessionId]
   const queue = conversation?.queue
   const running = conversation?.transcript.running ?? false
   const [open, setOpen] = useState<string | null>(null)

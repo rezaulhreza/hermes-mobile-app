@@ -1,4 +1,4 @@
-import { groupToolCalls, type ToolCall, type ToolGroup, toolSummary } from '../tool-groups'
+import { groupToolCalls, sameRow, type ToolCall, type ToolGroup, toolSummary } from '../tool-groups'
 import { EMPTY_TRANSCRIPT, reduceTranscript, transcriptFromHistory, type TranscriptItem } from '../transcript'
 import type { GatewayEvent } from '../gateway/gateway-events'
 
@@ -84,5 +84,31 @@ describe('groupToolCalls', () => {
 
     expect(rows.map(row => row.kind)).toEqual(['user', 'tools', 'assistant'])
     expect(rows[1]).toMatchObject({ summary: 'Ran a command, read a file', failed: 1 })
+  })
+})
+
+describe('sameRow', () => {
+  it('sees a group made again from the same calls as the same row', () => {
+    const calls = [call('terminal'), call('read_file')]
+    const [first] = groupToolCalls(calls)
+    const [again] = groupToolCalls([...calls])
+
+    expect(first).not.toBe(again)
+    expect(sameRow(first, again)).toBe(true)
+  })
+
+  it('sees a change when a call joins or changes', () => {
+    const calls = [call('terminal'), call('read_file')]
+    const [first] = groupToolCalls(calls)
+
+    expect(sameRow(first, groupToolCalls([...calls, call('patch')])[0])).toBe(false)
+    expect(sameRow(first, groupToolCalls([calls[0], { ...calls[1], state: 'running' }])[0])).toBe(false)
+  })
+
+  it('compares other rows by reference', () => {
+    const row = text('a')
+
+    expect(sameRow(row, row)).toBe(true)
+    expect(sameRow(row, { ...row })).toBe(false)
   })
 })

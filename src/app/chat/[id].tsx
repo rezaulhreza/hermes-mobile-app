@@ -2,7 +2,7 @@ import { Feather } from '@expo/vector-icons'
 import * as Clipboard from 'expo-clipboard'
 import { useStore } from '@nanostores/react'
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Alert,
@@ -63,7 +63,7 @@ import { headLines, statusWords } from '@/core/format'
 import { modelLabel } from '@/core/models'
 import { screenWork } from '@/core/screen'
 import { finalAnswerKeys } from '@/core/tools'
-import { groupToolCalls, type TimelineRow } from '@/core/tool-groups'
+import { groupToolCalls, sameRow, type TimelineRow } from '@/core/tool-groups'
 import { type Delivery, type TranscriptItem } from '@/core/transcript'
 import type { FaceMood } from '@/core/face'
 import { $attachments, addAttachments, type AttachSource, clipboardHasImage, removeAttachment } from '@/store/attachments'
@@ -180,7 +180,8 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
   const keyboardOpen = useKeyboardOpen()
   const { height: windowHeight } = useWindowDimensions()
   const linkState = useStore($linkState)
-  const conversation = useStore($conversations)[sessionId ?? '']
+  // Only this chat: a token in another chat must not draw this screen again.
+  const conversation = useStore($conversations, { keys: [sessionId ?? ''] })[sessionId ?? '']
   const requests = useStore($requests).filter(r => r.sessionId === sessionId)
   const list = useRef<FlatList<TimelineRow>>(null)
 
@@ -870,7 +871,8 @@ interface RowProps {
   onTool: (tool: ToolTarget) => void
 }
 
-function Row({ item, final, onOpen, onTool }: RowProps) {
+// A row draws again only when it changes. A token of the answer changed every row on screen before.
+const Row = memo(function Row({ item, final, onOpen, onTool }: RowProps) {
   const t = useTheme()
   const bots = useStore($bots)
   const self = botOfChat(useLocalSearchParams<{ profile?: string }>().profile)
@@ -921,7 +923,7 @@ function Row({ item, final, onOpen, onTool }: RowProps) {
     case 'limit':
       return <LimitCard limit={item.limit} />
   }
-}
+}, (before, after) => before.final === after.final && before.onOpen === after.onOpen && before.onTool === after.onTool && sameRow(before.item, after.item))
 
 /** The words of a dictation while the user talks. They go into the message field when the user stops. */
 /** The form the agent waits on in this chat, when a form is the one thing it waits on. */
