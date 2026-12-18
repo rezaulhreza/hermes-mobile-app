@@ -109,7 +109,9 @@ export const CatchUpCard = memo(
     return (
       <GestureDetector gesture={pan}>
         <Animated.View
+          accessibilityElementsHidden={under}
           entering={under ? undefined : FadeIn.duration(160)}
+          importantForAccessibility={under ? 'no-hide-descendants' : 'auto'}
           pointerEvents={under ? 'none' : 'auto'}
           style={[styles.card, { backgroundColor: t.paper, borderColor: t.line }, under ? styles.under : cardStyle]}
         >
