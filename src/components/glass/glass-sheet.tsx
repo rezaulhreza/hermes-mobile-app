@@ -99,6 +99,8 @@ function Sheet({ visible, onClose, onGone, detent, edge, label, children }: Requ
   const reduce = useReducedMotion()
   const [content, setContent] = useState<number | undefined>(undefined)
   const size = sheetSize({ detent, window, topInset: insets.top, content, edge })
+  // A `fit` sheet may grow after it opened (a form in place of a list): it is held only by the full height.
+  const full = sheetSize({ detent: 'full', window, topInset: insets.top, edge }).height
   const closed = size.height + BLEED
   const top = edge === 'top'
 
@@ -198,7 +200,7 @@ function Sheet({ visible, onClose, onGone, detent, edge, label, children }: Requ
           <Animated.View
             accessibilityViewIsModal
             onLayout={event => onLayout(event.nativeEvent.layout.height)}
-            style={[detent === 'fit' ? { maxHeight: size.height } : { height: size.height }, top && { paddingTop: insets.top }, panel]}
+            style={[detent === 'fit' ? { maxHeight: full } : { height: size.height }, top && { paddingTop: insets.top }, panel]}
           >
             <GlassView style={[styles.glass, top ? { top: -BLEED } : { bottom: -BLEED }]} />
             {top ? null : grabber}
