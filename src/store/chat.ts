@@ -26,6 +26,7 @@ import { type Attachment, promptWithAttachments, type SentAttachment, sentAttach
 import { phoneAction, type PhoneAction, phoneBlock, phoneCompletions } from '@/core/commands'
 import { HISTORY_PAGE, type HistoryPage, historyPagePath, oldestRowId, pageMessages, rowsBefore } from '@/core/history-page'
 import { type ConversationOwner, conversationOwners } from '@/core/inbox'
+import { keepRows } from '@/core/keep-rows'
 import { DeltaWait, isStreamDelta } from '@/core/stream-batch'
 import { EMPTY_QUEUE, enqueue, leaveQueue, pauseQueue, promoteQueued, type Queue, type QueuedMessage, removeQueued, resumeQueue, takeNext } from '@/core/queue'
 import { SESSION_SOURCE } from '@/core/sessions'
@@ -228,15 +229,23 @@ export async function resumeConversation(storedId: string, title = '', profile?:
   )
   const pendingQueued = pending.map(item => withoutMentionNote(String(item.text)))
 
+  const transcript = transcriptFromHistory(messages, Boolean(result.running), result.queued?.user, pendingQueued)
+  const newest = whole || !rows ? undefined : { offset: rows.length, oldestId: oldestRowId(rows), more: rows.length >= HISTORY_PAGE, loading: false }
+  // The chat is on screen already (the link came back): keep its rows, so the list does not draw them all again.
+  const shown = Object.values($conversations.get()).find(open => open?.storedId === (result.stored_session_id || storedId))
+  const kept = shown ? keepRows(shown.transcript, transcript) : transcript
+  // Older rows the user had loaded stayed: so does the place of the next older page.
+  const history = shown?.history && kept.items.length > transcript.items.length ? shown.history : newest
+
   $conversations.setKey(result.session_id, {
     sessionId: result.session_id,
     storedId: result.stored_session_id || storedId,
     title: result.info?.title ?? title,
     info: result.info ?? {},
-    transcript: transcriptFromHistory(messages, Boolean(result.running), result.queued?.user, pendingQueued),
+    transcript: kept,
     ...(typeof generation === 'number' ? { generation } : {}),
     ...scope,
-    ...(whole || !rows ? {} : { history: { offset: rows.length, oldestId: oldestRowId(rows), more: rows.length >= HISTORY_PAGE, loading: false } })
+    ...(history ? { history } : {})
   })
   seedTodos(result.session_id, result.todo_state)
 
