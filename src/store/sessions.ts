@@ -258,6 +258,13 @@ export async function refreshLiveSessions(): Promise<void> {
  * and again when the user leaves. Never throws: the mark is not worth a fault.
  */
 export async function markSessionRead(id: string, profile?: string): Promise<void> {
+  // The user just marked it unread and left: the read mark of the leaving screen must not undo that.
+  if ((keptUnread.get(id) ?? 0) > Date.now()) {
+    keptUnread.delete(id)
+
+    return
+  }
+
   $sessions.set(withSessionChange($sessions.get(), id, { unread: false }))
 
   try {
@@ -268,14 +275,28 @@ export async function markSessionRead(id: string, profile?: string): Promise<voi
   }
 }
 
-/** Undo of a read: the chat counts as unread again, on the phone and on the host. Never throws. */
-export async function markSessionUnread(id: string, profile?: string): Promise<void> {
-  $sessions.set(withSessionChange($sessions.get(), id, { unread: true }))
+/** Conversations the user marked unread, until when the next read mark is skipped. */
+const keptUnread = new Map<string, number>()
+/** Long enough for the chat screen to close and say "read" once more. */
+const KEEP_UNREAD_MS = 5000
+
+/**
+ * The user wants to come back to this conversation: it is unread in the
+ * lists. The chat screen marks a chat read when it closes, so the next read
+ * mark in a short while is skipped, unless `holdRead` is false (the undo of a
+ * read in Catch up, where the user may read the card again at once).
+ * Throws when the host refuses.
+ */
+export async function markSessionUnread(row: SessionRow, holdRead = true): Promise<void> {
+  if (holdRead) keptUnread.set(row.id, Date.now() + KEEP_UNREAD_MS)
+  $sessions.set(withSessionChange($sessions.get(), row.id, { unread: true }))
 
   try {
-    await patchSession(id, profile, { unread: true })
-  } catch {
-    // The next list from the host says what it knows.
+    await patchSession(row.id, rowProfile(row), { unread: true })
+  } catch (error) {
+    keptUnread.delete(row.id)
+    $sessions.set(withSessionChange($sessions.get(), row.id, { unread: false }))
+    throw error
   }
 }
 

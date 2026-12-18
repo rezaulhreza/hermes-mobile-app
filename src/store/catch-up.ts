@@ -72,7 +72,9 @@ export function undoCatchUp(): void {
   $catchUp.set(undone.state)
 
   if (undone.action === 'read') {
-    void markSessionUnread(undone.item.row.id, rowProfile(undone.item.row))
+    void markSessionUnread(undone.item.row, false).catch(() => {
+      // The next list from the host says what it knows.
+    })
   }
 }
 
