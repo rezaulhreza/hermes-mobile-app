@@ -1,11 +1,13 @@
 /**
  * The look of the message composer, in one place. The composer's structure and behaviour are in
- * `composer.tsx`; this file has its surfaces, sizes and colours. The glass skin replaces
- * `ComposerSurface` and the colours here, and nothing else.
+ * `composer.tsx`; this file has its surfaces, sizes and colours. The surface is glass: the
+ * composer floats over the transcript, and the rows scroll under it.
  */
 
 import type { ReactNode } from 'react'
-import { StyleSheet, View, type ViewStyle } from 'react-native'
+import { StyleSheet, type ViewStyle } from 'react-native'
+
+import { GlassView } from '@/components/glass'
 
 import { radius, space } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
@@ -17,9 +19,7 @@ export const DICTATION_BUTTON = 40
 
 /** The surface of the composer: a pill while the user types, a card of two rows while they dictate. */
 export function ComposerSurface({ tall, children }: { tall: boolean; children: ReactNode }) {
-  const t = useTheme()
-
-  return <View style={[tall ? look.card : look.pill, { backgroundColor: t.paper, borderColor: t.line }]}>{children}</View>
+  return <GlassView style={tall ? look.card : look.pill}>{children}</GlassView>
 }
 
 /** The colours of the composer for the theme of this moment. */
@@ -31,9 +31,9 @@ export function useComposerColours() {
     muted: t.muted,
     /** The quiet dots of the waveform. */
     quiet: t.line,
-    /** The strong round button: Live voice, Send. Ink on the inverse colour, so it reads in both themes. */
-    strong: t.ink,
-    onStrong: t.paper,
+    /** The strong round button: Live voice, Send. The primary fill: white in dark, black in light. */
+    strong: t.accent,
+    onStrong: t.onAccent,
     /** The soft round button: Stop. */
     soft: t.soft,
     sheet: t.paper,
@@ -47,8 +47,8 @@ const round = (size: number): ViewStyle => ({ width: size, height: size, borderR
 export const look = StyleSheet.create({
   /** Under the composer: the space to the edge of the screen. */
   dock: { marginHorizontal: space.md, gap: space.sm },
-  pill: { minHeight: 52, borderRadius: 26, borderWidth: StyleSheet.hairlineWidth, padding: 4, gap: space.xs },
-  card: { borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, paddingTop: space.md, paddingHorizontal: space.sm, paddingBottom: space.sm, gap: space.sm },
+  pill: { minHeight: 52, borderRadius: 26, padding: 4, gap: space.xs },
+  card: { borderRadius: 24, paddingTop: space.md, paddingHorizontal: space.sm, paddingBottom: space.sm, gap: space.sm },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
   dictationRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   input: { flex: 1, minHeight: PILL_BUTTON, maxHeight: 160, paddingHorizontal: space.xs, paddingTop: 11, paddingBottom: 11 },
