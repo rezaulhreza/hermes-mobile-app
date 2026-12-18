@@ -38,12 +38,12 @@ import { Markdown } from '@/components/markdown'
 import { MentionText } from '@/components/mention-text'
 import { SourcesButton, SourcesSheet } from '@/components/sources'
 import { ModelSheet } from '@/components/model-sheet'
+import { ChatHeader, chatHeaderSpace, type ChatPlace, useEvent } from '@/components/chat-header'
 import { PreviewPane, PreviewPill } from '@/components/preview-pane'
 import { BackgroundPanel } from '@/components/background-panel'
 import { QueuePanel } from '@/components/queue-panel'
 import { RequestCard } from '@/components/request-card'
 import { ScreenPill, ScreenView } from '@/components/screen-view'
-import { SessionActionsSheet } from '@/components/session-actions'
 import { ToolSheet, type ToolTarget } from '@/components/tool-sheet'
 import { VoiceCallScreen, VoiceStrip } from '@/components/voice-call'
 import { SideChatSheet } from '@/components/side-chat'
@@ -59,11 +59,9 @@ import { botOfBotChat } from '@/core/bots'
 import { teachCommand } from '@/core/teach'
 import { activeTrigger, applyCompletion } from '@/core/composer'
 import { duration, headLines, statusWords } from '@/core/format'
-import { modelLabel } from '@/core/models'
 import { screenWork } from '@/core/screen'
 import { finalAnswerKeys, hasToolDetail } from '@/core/tools'
 import { type Delivery, type TranscriptItem } from '@/core/transcript'
-import type { FaceMood } from '@/core/face'
 import { $attachments, addAttachments, type AttachSource, clipboardHasImage, removeAttachment } from '@/store/attachments'
 import {
   $conversations,
@@ -77,7 +75,6 @@ import {
   loadOlderHistory,
   resumeConversation,
   sendDraft,
-  setConversationTitle,
   type SendMode,
   stopTurn
 } from '@/store/chat'
@@ -91,7 +88,7 @@ import { type AgentRequest, answerInOwnWords } from '@/core/requests'
 import { $requests, answerRequest } from '@/store/requests'
 import { tap } from '@/native/haptics'
 import { $screenHold } from '@/store/screen'
-import { $sessions, markSessionRead } from '@/store/sessions'
+import { markSessionRead } from '@/store/sessions'
 import { $call, $callEnded, $callMuted, $callSession, $dictationNotice, endCall, setCallMuted, startCall } from '@/store/voice'
 import { lineOf, MONO, radius, space, TOUCH, type } from '@/theme/tokens'
 import { useKeyboardOpen } from '@/theme/use-keyboard'
@@ -126,7 +123,6 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
   const [draft, setDraft] = useState('')
   const [sheet, setSheet] = useState<'model' | 'commands' | null>(null)
   const [modelQuery, setModelQuery] = useState('')
-  const [acting, setActing] = useState(false)
   const [tool, setTool] = useState<ToolTarget | null>(null)
   // Only whether a call is open: the words and the phase of a call must not draw this whole screen again.
   const call = useStore($callSession)
@@ -174,7 +170,6 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
   const previewOpen = Boolean(previewUrl) && putAway !== previewUrl
   // The list follows new text only while the user is at the end. A user who scrolled up is reading.
   const [awayFromEnd, setAwayFromEnd] = useState(false)
-  const sessions = useStore($sessions)
   const insets = useSafeAreaInsets()
   const keyboardOpen = useKeyboardOpen()
   const { height: windowHeight } = useWindowDimensions()
@@ -272,9 +267,6 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
 
   const transcript = conversation?.transcript
   const running = transcript?.running ?? false
-  // The face of the bot moves while a turn runs. It keeps one mood for the whole turn: switching
-  // mood with every tool step made the face flicker.
-  const faceMood: FaceMood = running ? 'think' : 'idle'
   // The agent used the host's screen or a browser in this chat, or the user still holds the screen: offer the view.
   const screen = useMemo(() => screenWork(transcript?.items ?? []), [transcript?.items])
   const holdsScreen = useStore($screenHold) !== null
@@ -456,47 +448,41 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
     }
   }
 
+  // The header gets the same functions on every draw, so a streamed token does not draw it.
+  const headerSpace = chatHeaderSpace(insets.top)
+  const onHeaderBack = useEvent(leave)
+  const onHeaderBranched = useEvent((storedId: string) =>
+    embedded ? embedded.onOpen(storedId, params.profile) : router.replace({ pathname: '/chat/[id]', params: { id: storedId, ...(params.profile ? { profile: params.profile } : {}) } })
+  )
+  const onHeaderOpen = useEvent((place: ChatPlace) => {
+    switch (place) {
+      case 'model':
+        setModelQuery('')
+
+        return setSheet('model')
+      case 'side':
+        return setSideOpen(true)
+      case 'plan':
+        return setWorkOpen(true)
+      case 'screen':
+        return setWatching(true)
+      case 'profile':
+        return setBotOpen(true)
+    }
+  })
+
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.fill, { backgroundColor: t.bg }]}>
-      <View style={[styles.header, { borderBottomColor: t.line }]}>
-        {embedded ? null : <IconButton icon="chevron-left" label="Back" onPress={leave} />}
-        {/* The bot of the chat, the main bot included: its picture, as on the Chats home. */}
-        {headBot ? <BotAvatar bot={headBot} mood={faceMood} size={34} t={t} /> : null}
-        <View style={styles.headText}>
-          <Pressable
-            accessibilityHint="Opens rename, pin, branch, export, archive and delete"
-            accessibilityLabel="Conversation actions"
-            accessibilityRole="button"
-            disabled={!conversation}
-            onPress={() => setActing(true)}
-          >
-            <Text numberOfLines={1} style={[type.label, { color: t.ink }]}>
-              {botChat ? botChat.title : conversation?.title || params.title || 'New chat'}
-            </Text>
-          </Pressable>
-          {conversation?.info.model ? (
-            // One quiet line: whose chat it is and its model. A tap changes the model.
-            <Pressable
-              accessibilityHint="Changes the model and the reasoning level"
-              accessibilityLabel={`Model: ${modelLabel(conversation.info.model)}`}
-              accessibilityRole="button"
-              hitSlop={{ top: 4, bottom: 8 }}
-              onPress={() => {
-                setModelQuery('')
-                setSheet('model')
-              }}
-              style={styles.subline}
-            >
-              <Text numberOfLines={1} style={[type.small, styles.shrink, { color: t.muted }]}>
-                {[headBot && headBot.title !== botChat?.title ? headBot.title : null, modelLabel(conversation.info.model)].filter(Boolean).join(' · ')}
-              </Text>
-              <Feather color={t.muted} name="chevron-down" size={12} />
-            </Pressable>
-          ) : null}
-        </View>
-        {sessionId ? <IconButton icon="message-square" label="Side chat" onPress={() => setSideOpen(true)} /> : null}
-        {conversation ? <IconButton icon="more-horizontal" label="More" onPress={() => setActing(true)} /> : null}
-      </View>
+    <SafeAreaView edges={['left', 'right']} style={[styles.fill, { backgroundColor: t.bg }]}>
+      <ChatHeader
+        fallbackTitle={params.title}
+        onBack={onHeaderBack}
+        onBranched={onHeaderBranched}
+        onOpen={onHeaderOpen}
+        profile={params.profile}
+        sessionId={sessionId}
+        showBack={!embedded}
+        storedId={params.id}
+      />
 
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.fill}>
         {failure ? (
@@ -518,7 +504,8 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
                   {running ? <Working status={transcript?.status ?? null} /> : null}
                 </>
               }
-              contentContainerStyle={styles.transcript}
+              // The header floats over the list: room at the top. The list is upside down when it has rows.
+              contentContainerStyle={[styles.transcript, newestFirst.length > 0 ? { paddingBottom: headerSpace } : { paddingTop: headerSpace }]}
               data={newestFirst}
               initialNumToRender={12}
               inverted={newestFirst.length > 0}
@@ -745,26 +732,6 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
         />
       ) : null}
       {sessionId && workOpen ? <WorkSheet onClose={() => setWorkOpen(false)} sessionId={sessionId} storedId={conversation?.storedId} /> : null}
-      <SessionActionsSheet
-            // The long conversation of a bot can be exported and branched. It cannot be renamed, archived or deleted from here.
-            only={botChat ? ['branch', 'export-text', 'export'] : undefined}
-            shownTitle={botChat?.title}
-            extra={[
-              ...(bot ? [{ icon: 'user' as const, label: `Profile and settings of ${bot.title}`, onPress: () => setBotOpen(true) }] : []),
-              { icon: 'list', label: 'Plan and agents', onPress: () => setWorkOpen(true) },
-              { icon: 'monitor', label: holdsScreen ? 'Screen: you have it' : 'Screen of the host', onPress: () => setWatching(true) }
-            ]}
-            onBranched={storedId => (embedded ? embedded.onOpen(storedId, params.profile) : router.replace({ pathname: '/chat/[id]', params: { id: storedId, ...(params.profile ? { profile: params.profile } : {}) } }))}
-            onClose={() => setActing(false)}
-            onRemoved={leave}
-            onRenamed={title => setConversationTitle(sessionId, title)}
-            // The list row knows the flags (pinned, archived). A chat not in the list yet still has its id and title.
-            row={
-              acting && conversation
-                ? { ...(sessions.find(row => row.id === conversation.storedId) ?? { id: conversation.storedId, profile: params.profile }), title: conversation.title }
-                : null
-            }
-          />
           <CommandsSheet
             onClose={() => setSheet(null)}
             onPick={command => {
@@ -1064,17 +1031,6 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   older: { paddingVertical: space.lg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.xs,
-    paddingHorizontal: space.sm,
-    paddingBottom: space.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth
-  },
-  headText: { flex: 1, minWidth: 0, paddingLeft: space.sm, gap: 1 },
-  subline: { flexDirection: 'row', alignItems: 'center', gap: 3, alignSelf: 'flex-start', maxWidth: '100%' },
-  shrink: { flexShrink: 1 },
   working: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm },
   statusText: { flexShrink: 1 },
   transcript: { padding: space.lg, gap: space.lg, flexGrow: 1, maxWidth: 760, width: '100%', alignSelf: 'center' },
