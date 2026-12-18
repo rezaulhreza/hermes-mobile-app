@@ -25,6 +25,7 @@ import { type Attachment, promptWithAttachments, type SentAttachment, sentAttach
 import { phoneAction, type PhoneAction, phoneBlock, phoneCompletions } from '@/core/commands'
 import { HISTORY_PAGE, type HistoryPage, historyPagePath, oldestRowId, pageMessages, rowsBefore } from '@/core/history-page'
 import { type ConversationOwner, conversationOwners } from '@/core/inbox'
+import { DeltaWait, isStreamDelta } from '@/core/stream-batch'
 import { EMPTY_QUEUE, enqueue, leaveQueue, pauseQueue, promoteQueued, type Queue, type QueuedMessage, removeQueued, resumeQueue, takeNext } from '@/core/queue'
 import { SESSION_SOURCE } from '@/core/sessions'
 import { promptSurface } from '@/core/prompt-surface'
@@ -92,7 +93,18 @@ export const $conversationOwners = computed($conversations, (() => {
   return (all: Record<string, Conversation>) => (last = conversationOwners(Object.values(all), last))
 })())
 
+// The pieces of streaming text not drawn yet, by live session. They go into the transcript together.
+const deltas = new DeltaWait((sessionId, events) => {
+  const current = $conversations.get()[sessionId]
+
+  if (current) {
+    $conversations.setKey(sessionId, { ...current, transcript: events.reduce(reduceTranscript, current.transcript) })
+  }
+})
+
 function patch(sessionId: string, change: (conversation: Conversation) => Conversation): void {
+  // Text that came first goes in first: a change of the chat never overtakes it.
+  deltas.drawNow(sessionId)
   const current = $conversations.get()[sessionId]
 
   if (current) {
@@ -927,6 +939,7 @@ async function handOverQueue(sessionId: string, storedId: string | undefined, it
  * of a chat left one more copy of its rows in the store.
  */
 export function closeConversation(sessionId: string): void {
+  deltas.drop(sessionId)
   const conversation = $conversations.get()[sessionId]
   const storedId = conversation?.storedId
 
@@ -951,6 +964,7 @@ export function closeConversation(sessionId: string): void {
 }
 
 export function clearConversations(): void {
+  deltas.clear()
   storedMessages.clear()
   leftQueues.clear()
   $conversations.set({})
@@ -964,8 +978,15 @@ onGatewayEvent(event => {
   }
 
   // The host stamps every event of the current turn with its generation: keep it, so steering names the live turn.
-  if (typeof event.execution_generation === 'number') {
+  if (typeof event.execution_generation === 'number' && $conversations.get()[sessionId]?.generation !== event.execution_generation) {
     patch(sessionId, c => ({ ...c, generation: event.execution_generation }))
+  }
+
+  // A piece of streaming text waits a moment and is drawn with the pieces after it.
+  if (isStreamDelta(event)) {
+    deltas.add(sessionId, event)
+
+    return
   }
 
   if (event.type === 'session.title') {
