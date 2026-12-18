@@ -13,7 +13,7 @@
     "host:sync": "scripts/sync-host-patches.sh",
     "host:check": "scripts/sync-host-patches.sh --check",
     "verify": "npm run typecheck && npm run lint && npm run test",
-    "postinstall": "node scripts/patch-expo-jsi.mjs"
+    "postinstall": "node scripts/patch-expo-jsi.mjs && node scripts/patch-menu-subtitle.mjs"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
