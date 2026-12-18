@@ -5,7 +5,11 @@
  * on in clumps. The screen shows instead a little more of the text on every
  * frame, faster when more waits, so the words flow on at an even pace and the
  * text never falls far behind the host.
-
+ *
+ * The text shown is also made safe to draw: half of a mark of Markdown
+ * (`**bo`, `` `co ``, `[a link`) drew its raw signs for a moment and then
+ * jumped into its style, and a table header drew as a line of pipes until its
+ * second line came.
  */
 
 /** While the answer streams, the text that waits is shown over about this time. */
@@ -48,4 +52,87 @@ export function revealedText(text: string, count: number): string {
   }
 
   return text.slice(0, end)
+}
+
+const FENCE = /^\s*```/
+const MARKER_ONLY = /^\s*([-*+]|\d+[.)]|#{1,6}|>)\s*$/
+const TABLE_LINE = /^\s*\|/
+const TABLE_RULE = /^\s*\|?\s*:?-{3,}/
+
+/**
+ * Streaming text made safe to draw: the last block is closed or held where
+ * it stops in the middle of a mark. Text inside an open code fence stays as
+ * it is, because a fence draws its text plainly.
+ */
+export function drawableTail(text: string): string {
+  const lines = text.split('\n')
+
+  if (lines.filter(line => FENCE.test(line)).length % 2 === 1) {
+    return text
+  }
+
+  // A last line that is only the sign of a list item or a heading waits for its first word.
+  if (MARKER_ONLY.test(lines[lines.length - 1])) {
+    lines.pop()
+  }
+
+  // A table draws only once its header has its rule: until then its lines wait. A row still being written waits too.
+  let tableFrom = lines.length
+
+  while (tableFrom > 0 && TABLE_LINE.test(lines[tableFrom - 1])) {
+    tableFrom -= 1
+  }
+
+  if (tableFrom < lines.length) {
+    const table = lines.slice(tableFrom)
+
+    if (table.length < 2 || !TABLE_RULE.test(table[1])) {
+      lines.length = tableFrom
+    } else if (lines.length - tableFrom > 2) {
+      lines.pop()
+    }
+  }
+
+  const head = lines.slice(0, -1)
+  const last = closeMarks(lines[lines.length - 1] ?? '')
+
+  return head.length ? `${head.join('\n')}\n${last}` : last
+}
+
+/** One line whose end may stop inside a mark: hold a half-typed link, close code and bold, drop a lone sign at the end. */
+function closeMarks(line: string): string {
+  let shown = line
+  // Code first: inside code, every other sign is plain text.
+  const ticks = (shown.match(/`/g) ?? []).length
+
+  if (ticks % 2 === 1) {
+    return `${shown}\``
+  }
+
+  const plain = shown.replace(/`[^`]*`/g, match => ' '.repeat(match.length))
+  const open = plain.lastIndexOf('[')
+
+  // A link whose words or address are not complete waits from its bracket.
+  const rest = plain.slice(open)
+
+  if (open !== -1 && !/^\[[^\]]*\]\([^)]*\)/.test(rest) && !/^\[[^\]]*\][^(]/.test(rest)) {
+    shown = shown.slice(0, open)
+  }
+
+  // A sign alone at the end is the start of a mark whose word has not come.
+  shown = shown.replace(/(\*{1,2}|_{1,2}|~{1,2})$/, '')
+
+  const bold = (shown.replace(/`[^`]*`/g, '').match(/\*\*/g) ?? []).length
+
+  if (bold % 2 === 1) {
+    shown = `${shown.trimEnd()}**`
+  }
+
+  const single = (shown.replace(/`[^`]*`/g, '').replace(/\*\*/g, '').replace(/^\s*\*\s/, '').match(/\*/g) ?? []).length
+
+  if (single % 2 === 1) {
+    shown = `${shown.trimEnd()}*`
+  }
+
+  return shown
 }

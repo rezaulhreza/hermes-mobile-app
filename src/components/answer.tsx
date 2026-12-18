@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native'
 import type { SentAttachment } from '@/core/attachments'
 import { answerFiles } from '@/core/host-files'
 import { streamChunks } from '@/core/stream-chunks'
-import { revealedText } from '@/core/text-pace'
+import { drawableTail, revealedText } from '@/core/text-pace'
 import type { TextPart } from '@/core/mentions'
 import { hostFilesThatExist } from '@/store/preview'
 import { space } from '@/theme/tokens'
@@ -48,7 +48,7 @@ export function Answer({ text, streaming, onOpen, mentions }: { text: string; st
     }
   }, [shown.files])
 
-  const words = streamed ? <PiecesMarkdown mentions={mentions} text={shown.text} /> : <Markdown mentions={mentions} text={shown.text} />
+  const words = streamed ? <PiecesMarkdown mentions={mentions} revealing={revealing} text={shown.text} /> : <Markdown mentions={mentions} text={shown.text} />
 
   if (!shown.files.length || !files.length) {
     return words
@@ -64,16 +64,17 @@ export function Answer({ text, streaming, onOpen, mentions }: { text: string; st
 
 /**
  * An answer in pieces (see `streamChunks`). A finished piece keeps its text, so its memoised Markdown
- * is not parsed or drawn again; only the last piece changes. The gap is the one between blocks. One
- * piece is drawn in the same view as many, so the first piece is kept when the second comes.
+ * is not parsed or drawn again; only the last piece changes. While the text is still coming, the last
+ * piece is drawn safe (see `drawableTail`). The gap is the one between blocks.
  */
-function PiecesMarkdown({ text, mentions }: { text: string; mentions?: (text: string) => readonly TextPart[] }) {
+function PiecesMarkdown({ text, revealing, mentions }: { text: string; revealing: boolean; mentions?: (text: string) => readonly TextPart[] }) {
   const chunks = useMemo(() => streamChunks(text), [text])
+  const last = chunks.length - 1
 
   return (
     <View style={styles.chunks}>
       {chunks.map((chunk, index) => (
-        <Markdown key={index} mentions={mentions} text={chunk} />
+        <Markdown key={index} mentions={mentions} text={revealing && index === last ? drawableTail(chunk) : chunk} />
       ))}
     </View>
   )

@@ -1,4 +1,4 @@
-import { PACE_FINISH_MS, PACE_SPREAD_MS, paceStep, revealedText } from '../text-pace'
+import { drawableTail, PACE_FINISH_MS, PACE_SPREAD_MS, paceStep, revealedText } from '../text-pace'
 
 const FRAME = 1000 / 60
 
@@ -83,5 +83,57 @@ describe('revealedText', () => {
 
   it('never cuts an emoji in two', () => {
     expect(revealedText('a😀b', 2)).toBe('a😀')
+  })
+})
+
+describe('drawableTail', () => {
+  it('leaves complete text as it is', () => {
+    const text = 'Some **bold** and `code` with [a link](https://h.example).\n\n- item'
+
+    expect(drawableTail(text)).toBe(text)
+  })
+
+  it('closes bold that is still open', () => {
+    expect(drawableTail("Here are **today's main")).toBe("Here are **today's main**")
+  })
+
+  it('closes italic and code that are still open', () => {
+    expect(drawableTail('twice the *battery')).toBe('twice the *battery*')
+    expect(drawableTail('rose `0.8')).toBe('rose `0.8`')
+  })
+
+  it('drops a lone sign at the end', () => {
+    expect(drawableTail('The deal **')).toBe('The deal ')
+    expect(drawableTail('The deal *')).toBe('The deal ')
+  })
+
+  it('holds a link until its address is complete', () => {
+    expect(drawableTail('The vote is [expected tom')).toBe('The vote is ')
+    expect(drawableTail('The vote is [expected tomorrow](https://news.exa')).toBe('The vote is ')
+    expect(drawableTail('The vote is [expected tomorrow]')).toBe('The vote is ')
+    expect(drawableTail('The vote is [expected](https://news.example) today')).toBe('The vote is [expected](https://news.example) today')
+  })
+
+  it('holds a line that is only the sign of an item or a heading', () => {
+    expect(drawableTail('Intro\n\n- ')).toBe('Intro\n')
+    expect(drawableTail('Intro\n\n## ')).toBe('Intro\n')
+    expect(drawableTail('Intro\n\n1. ')).toBe('Intro\n')
+    expect(drawableTail('Intro\n\n- A')).toBe('Intro\n\n- A')
+  })
+
+  it('holds a table until its header has its rule, and the row still being written', () => {
+    expect(drawableTail('Intro\n\n| Story | Sources |')).toBe('Intro\n')
+    expect(drawableTail('Intro\n\n| Story | Sources |\n|---|---|')).toBe('Intro\n\n| Story | Sources |\n|---|---|')
+    expect(drawableTail('Intro\n\n| Story | Sources |\n|---|---|\n| Clim')).toBe('Intro\n\n| Story | Sources |\n|---|---|')
+  })
+
+  it('leaves the text of an open code fence alone', () => {
+    const text = 'Run this:\n\n```ts\nconst a = `b'
+
+    expect(drawableTail(text)).toBe(text)
+  })
+
+  it('does not treat a list sign as italic', () => {
+    expect(drawableTail('* first item')).toBe('* first item')
   })
 })
