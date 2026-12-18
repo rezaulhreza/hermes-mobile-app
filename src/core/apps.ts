@@ -1,9 +1,10 @@
 /**
  * The tiles of the Apps tab, and the tiles a person pinned to the tab bar.
  * A tile opens a screen over the tabs; its back button returns to the grid.
+ * Settings is not a tile: the gear button at the top of Apps opens it.
  */
 
-export type AppId = 'workspace' | 'bots' | 'kanban' | 'terminal' | 'vault' | 'connectors' | 'providers' | 'ops' | 'voice' | 'settings'
+export type AppId = 'workspace' | 'bots' | 'kanban' | 'terminal' | 'vault' | 'connectors' | 'providers' | 'ops' | 'voice'
 
 /** `feather` names come from the line icons; `mci` from Material Community, for a sign the line set has not. */
 export interface AppIcon {
@@ -31,8 +32,7 @@ export const APPS: readonly AppTile[] = [
   { id: 'connectors', title: 'Connectors', subtitle: 'Apps and services', icon: { set: 'mci', name: 'power-plug-outline' }, colour: '#64d2ff', opens: { path: '/connectors' } },
   { id: 'providers', title: 'Providers', subtitle: 'Models', icon: { set: 'mci', name: 'creation-outline' }, colour: '#5e5ce6', opens: { path: '/providers' } },
   { id: 'ops', title: 'Ops', subtitle: 'Health of the host', icon: { set: 'feather', name: 'activity' }, colour: '#ff453a', opens: { path: '/ops' } },
-  { id: 'voice', title: 'Voice', subtitle: 'Live voice', icon: { set: 'mci', name: 'waveform' }, colour: '#ff375f', opens: { path: '/voice' } },
-  { id: 'settings', title: 'Settings', subtitle: 'App and account', icon: { set: 'feather', name: 'settings' }, colour: '#8e8e93', opens: { path: '/settings' } }
+  { id: 'voice', title: 'Voice', subtitle: 'Live voice', icon: { set: 'mci', name: 'waveform' }, colour: '#ff375f', opens: { path: '/voice' } }
 ]
 
 const BY_ID = new Map(APPS.map(app => [app.id, app]))

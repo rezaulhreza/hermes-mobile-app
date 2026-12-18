@@ -1,4 +1,4 @@
-import { fold, matchScore, searchEverything, type SearchInput } from '../search'
+import { fold, matchScore, SCREENS, searchEverything, type SearchInput } from '../search'
 
 const sessions = [
   { id: 'a', title: 'Flight to Lisbon', last_active: 3 },
@@ -89,5 +89,11 @@ describe('searchEverything', () => {
     const chats = searchEverything({ ...base, query: 'lisbon', sessions: many }).find(section => section.key === 'chats')!
 
     expect(chats.data).toHaveLength(4)
+  })
+})
+
+describe('the Settings screen', () => {
+  it('is still found by search, though it is not an Apps tile', () => {
+    expect(SCREENS.find(entry => entry.id === 'settings')?.opens).toEqual({ path: '/settings' })
   })
 })

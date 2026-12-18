@@ -33,6 +33,7 @@ const GREY = '#8e8e93'
 
 export const SCREENS: readonly ScreenEntry[] = [
   ...APPS.map(app => ({ id: app.id, title: app.title, where: `Apps › ${app.title}`, keywords: app.subtitle, icon: app.icon, colour: app.colour, opens: app.opens })),
+  { id: 'settings', title: 'Settings', where: 'Apps', keywords: 'app and account', icon: SETTINGS_ICON, colour: GREY, opens: { path: '/settings' } },
   { id: 'live-voice', title: 'Live voice', where: 'Settings › Voice', keywords: 'call talk speak microphone engine', icon: { set: 'mci', name: 'waveform' }, colour: '#ff375f', opens: { path: '/voice' } },
   { id: 'appearance', title: 'Appearance', where: 'Settings › App', keywords: 'dark light mode theme', icon: { set: 'feather', name: 'sun' }, colour: GREY, opens: { path: '/settings' } },
   { id: 'notifications', title: 'Notifications', where: 'Settings › App', keywords: 'push alerts', icon: { set: 'feather', name: 'bell' }, colour: GREY, opens: { path: '/settings' } },
