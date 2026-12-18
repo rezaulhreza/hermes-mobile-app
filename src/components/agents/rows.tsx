@@ -19,7 +19,7 @@ import type { FaceMood } from '@/core/face'
 import { relativeTime } from '@/core/format'
 import { type AgentView, agentMenu, type BotState } from '@/core/home'
 import { channel, type SearchHit, sessionLine, type SessionRow, snippetParts } from '@/core/sessions'
-import { type Palette, space, TOUCH, type } from '@/theme/tokens'
+import { fade, type Palette, space, TOUCH, type } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 
 import { FoldChevron, NeedsYouMark, ThinkingDots, UnreadBadge, UnreadDot } from './marks'
@@ -66,6 +66,8 @@ export const AgentHeader = memo(function AgentHeader({ agentKey, bot, title, sta
 
   return (
     <View style={styles.head}>
+      {/* A hairline between agents, as in the design. */}
+      <View pointerEvents="none" style={[styles.divider, { backgroundColor: t.line }]} />
       <Pressable
         accessibilityHint="Opens every chat of this agent"
         accessibilityLabel={said}
@@ -147,6 +149,7 @@ export const ChatRow = memo(function ChatRow({ row, title, live, asks, work, age
       // The row hides the actions under it until it slides, so it needs a colour of its own.
       style={({ pressed }) => [styles.chat, { paddingLeft: inset ? CHAT_INSET : SIDE, backgroundColor: pressed ? t.soft : t.bg }]}
     >
+      {inset ? <GuideLine /> : null}
       {selected === undefined ? null : <Feather accessibilityLabel={selected ? 'Selected' : 'Not selected'} color={selected ? t.ink : t.muted} name={selected ? 'check-circle' : 'circle'} size={20} />}
       <View style={styles.fill}>
         <View style={styles.chatTop}>
@@ -218,12 +221,20 @@ export const ChatRow = memo(function ChatRow({ row, title, live, asks, work, age
   )
 })
 
+/** The thin line down the left of an open agent's chats, under the middle of its face. */
+const GuideLine = memo(function GuideLine() {
+  const t = useTheme()
+
+  return <View pointerEvents="none" style={[styles.guide, { backgroundColor: fade(t.ink, 0.16) }]} />
+})
+
 /** "All chats" under the first chats of an open agent: opens its screen. */
 export const AllChatsRow = memo(function AllChatsRow({ agentKey, title, onOpen }: { agentKey: string; title: string; onOpen: (key: string) => void }) {
   const t = useTheme()
 
   return (
     <Pressable accessibilityLabel={`All chats with ${title}`} accessibilityRole="button" onPress={() => onOpen(agentKey)} style={({ pressed }) => [styles.all, pressed && styles.pressed]}>
+      <GuideLine />
       <Text style={[type.small, styles.allText, { color: t.ink }]}>All chats</Text>
       <Feather color={t.muted} name="chevron-right" size={14} />
     </Pressable>
@@ -234,7 +245,12 @@ export const AllChatsRow = memo(function AllChatsRow({ agentKey, title, onOpen }
 export const NoChatsRow = memo(function NoChatsRow({ title }: { title: string }) {
   const t = useTheme()
 
-  return <Text style={[type.small, styles.all, { color: t.muted }]}>No chats with {title} yet.</Text>
+  return (
+    <View style={styles.all}>
+      <GuideLine />
+      <Text style={[type.small, { color: t.muted }]}>No chats with {title} yet.</Text>
+    </View>
+  )
 })
 
 /** The heading of a day group: Unread, Today, This week, Earlier. */
@@ -296,6 +312,8 @@ const styles = StyleSheet.create({
   allText: { fontWeight: '600' },
   day: { fontSize: 13, fontWeight: '600', paddingHorizontal: SIDE, paddingTop: space.lg, paddingBottom: space.xs },
   catchUp: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginHorizontal: SIDE, marginBottom: space.sm, padding: space.md, borderRadius: 18 },
+  guide: { position: 'absolute', left: SIDE + AGENT_FACE / 2 - 1, top: 0, bottom: 0, width: 2, borderRadius: 1 },
+  divider: { position: 'absolute', top: 0, left: SIDE, right: SIDE, height: StyleSheet.hairlineWidth },
   catchUpIcon: { width: AGENT_FACE, height: AGENT_FACE, alignItems: 'center', justifyContent: 'center' },
   catchUpBadge: { minWidth: 28, height: 28, paddingHorizontal: 8, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   catchUpCount: { fontSize: 15, fontWeight: '700' }
