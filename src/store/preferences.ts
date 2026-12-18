@@ -30,6 +30,8 @@ export interface Preferences {
   openBots: Record<string, string[]>
   /** The view options of the Agents home, by workspace id. A workspace with nothing saved has the defaults. */
   homeView: Record<string, HomeView>
+  /** The Apps tiles pinned to the tab bar, by workspace id. */
+  pinnedApps: Record<string, string[]>
 }
 
 export type AppearanceChoice = 'system' | 'light' | 'dark'
@@ -40,7 +42,7 @@ function applyAppearance(choice: AppearanceChoice): void {
 }
 
 const STORAGE_KEY = 'hermes.preferences'
-const DEFAULTS: Preferences = { engine: 'auto', wake: false, roots: [], appearance: 'system', speaker: true, captions: true, pinnedBoards: {}, openBots: {}, homeView: {} }
+const DEFAULTS: Preferences = { engine: 'auto', wake: false, roots: [], appearance: 'system', speaker: true, captions: true, pinnedBoards: {}, openBots: {}, homeView: {}, pinnedApps: {} }
 const ENGINES: readonly string[] = ['auto', 'deepgram', 'relay', 'gpt-live']
 
 export const $preferences = atom<Preferences>(DEFAULTS)
@@ -58,7 +60,8 @@ export async function loadPreferences(): Promise<void> {
       captions: stored.captions !== false,
       pinnedBoards: listsOf(stored.pinnedBoards),
       openBots: listsOf(stored.openBots),
-      homeView: Object.fromEntries(Object.entries(stored.homeView && typeof stored.homeView === 'object' ? stored.homeView : {}).map(([workspace, view]) => [workspace, homeViewOf(view)]))
+      homeView: Object.fromEntries(Object.entries(stored.homeView && typeof stored.homeView === 'object' ? stored.homeView : {}).map(([workspace, view]) => [workspace, homeViewOf(view)])),
+      pinnedApps: listsOf(stored.pinnedApps)
     })
     applyAppearance($preferences.get().appearance)
   } catch {

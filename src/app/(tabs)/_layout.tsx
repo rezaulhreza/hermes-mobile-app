@@ -1,25 +1,30 @@
-import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
-import { Redirect, Tabs } from 'expo-router'
-import type { ComponentProps } from 'react'
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { Redirect, router, Tabs } from 'expo-router'
+import { type ComponentProps, memo, useCallback, useMemo } from 'react'
+import { StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { AppGlyph } from '@/components/app-icon'
+import { GLASS_BAR_HEIGHT, GlassBar, GlassBarItem, GlassButton, ScrollFade } from '@/components/glass'
 import type { IconName } from '@/components/ui'
+import type { AppTile } from '@/core/apps'
 import { listPaneWidth } from '@/core/layout'
+import { $pinnedApps, openApp } from '@/store/apps'
 import { useWide } from '@/store/pane'
 import { $workspaces, $workspacesLoaded } from '@/store/workspaces'
-import { radius, space } from '@/theme/tokens'
+import { space } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0]
 
-const TABS: Record<string, { label: string; icon: IconName }> = {
-  index: { label: 'Chats', icon: 'message-circle' },
-  routines: { label: 'Routines', icon: 'clock' },
-  workspace: { label: 'Workspace', icon: 'folder' },
-  settings: { label: 'More', icon: 'settings' }
-}
+/** The tabs of the bar. Workspace and Settings are tabs too, opened from Apps; they show in the bar only when pinned. */
+const TABS: readonly { name: string; label: string; icon: IconName }[] = [
+  { name: 'index', label: 'Agents', icon: 'message-circle' },
+  { name: 'routines', label: 'Routines', icon: 'clock' },
+  { name: 'apps', label: 'Apps', icon: 'grid' }
+]
+
+const HIDDEN_TABS = ['workspace', 'settings'] as const
 
 export default function TabsLayout() {
   const loaded = useStore($workspacesLoaded)
@@ -34,89 +39,106 @@ export default function TabsLayout() {
   }
 
   return (
-    <Tabs screenOptions={{ headerShown: false }} tabBar={props => <FloatingTabBar {...props} />}>
-      {Object.keys(TABS).map(name => (
+    <Tabs screenOptions={{ headerShown: false, animation: 'none', lazy: true }} tabBar={renderTabBar}>
+      {TABS.map(tab => (
+        <Tabs.Screen key={tab.name} name={tab.name} options={{ title: tab.label }} />
+      ))}
+      {HIDDEN_TABS.map(name => (
         <Tabs.Screen key={name} name={name} />
       ))}
     </Tabs>
   )
 }
 
-/** The bar floats above the page, so content scrolls behind it. */
-function FloatingTabBar({ state, navigation }: TabBarProps) {
-  const t = useTheme()
+const renderTabBar = (props: TabBarProps) => <FloatingTabBar state={props.state} navigation={props.navigation} />
+
+const openSearch = () => router.push('/search')
+
+/**
+ * The bar floats above the page, so content scrolls behind it: an icon-only
+ * glass bar of the tabs and the pinned tiles, and a round search button
+ * beside it. A soft fade under both keeps the last row readable.
+ */
+const FloatingTabBar = memo(function FloatingTabBar({ state, navigation }: Pick<TabBarProps, 'state' | 'navigation'>) {
   const insets = useSafeAreaInsets()
   const { width } = useWindowDimensions()
-  // On a wide screen the Chats tab has a chat open on the right: the bar stays under the list.
-  const beside = useWide() && state.routes[state.index]?.name === 'index'
+  const pinned = useStore($pinnedApps)
+  const current = state.routes[state.index]?.name
+  // On a wide screen the Agents tab has a chat open on the right: the bar stays under the list.
+  const beside = useWide() && current === 'index'
+  const bottom = Math.max(insets.bottom, space.md)
+
+  const go = useCallback(
+    (name: string) => {
+      const route = state.routes.find(item => item.name === name)
+
+      if (!route) {
+        return
+      }
+
+      const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true })
+
+      if (current !== name && !event.defaultPrevented) {
+        navigation.navigate(name)
+      }
+    },
+    [current, navigation, state.routes]
+  )
+
+  // A tab out of the bar (Workspace, Settings) was opened from Apps: Apps stays lit, unless the tab is pinned.
+  const lit = useMemo(() => {
+    const pinnedTab = pinned.find(app => 'tab' in app.opens && app.opens.tab === current)
+
+    return pinnedTab ? pinnedTab.id : (HIDDEN_TABS as readonly string[]).includes(current ?? '') ? 'apps' : current
+  }, [current, pinned])
 
   return (
-    <View pointerEvents="box-none" style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, space.md) }, beside && { alignItems: 'flex-start', paddingLeft: Math.max(insets.left, space.md) }]}>
-      <View style={[styles.bar, { backgroundColor: t.paper, borderColor: t.line }, beside && { width: listPaneWidth(width) - 2 * space.md }]}>
-        {state.routes.map((route, index) => {
-          const tab = TABS[route.name]
-
-          if (!tab) {
-            return null
-          }
-
-          const focused = state.index === index
-          const colour = focused ? t.ink : t.muted
-
-          return (
-            <Pressable
-              accessibilityLabel={tab.label}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: focused }}
-              key={route.key}
-              onPress={() => {
-                const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true })
-
-                if (!focused && !event.defaultPrevented) {
-                  navigation.navigate(route.name)
-                }
-              }}
-              style={styles.tab}
-            >
-              <Feather color={colour} name={tab.icon} size={20} />
-              <Text numberOfLines={1} style={[styles.label, { color: colour }, focused && styles.labelOn]}>
-                {tab.label}
-              </Text>
-              {/* The ink of the label says which tab is open. The lime mark under it is the accent, not the only sign. */}
-              {focused ? <View style={[styles.mark, { backgroundColor: t.accentFill }]} /> : null}
-            </Pressable>
-          )
-        })}
+    <>
+      <ScrollFade edge="bottom" height={bottom + GLASS_BAR_HEIGHT + 40} />
+      <View
+        pointerEvents="box-none"
+        style={[styles.wrap, { paddingBottom: bottom }, beside && { justifyContent: 'flex-start', paddingLeft: Math.max(insets.left, space.md), width: listPaneWidth(width) }]}
+      >
+        <GlassBar>
+          {TABS.map(tab => (
+            <TabItem icon={tab.icon} key={tab.name} label={tab.label} name={tab.name} onGo={go} selected={lit === tab.name} />
+          ))}
+          {pinned.map(app => (
+            <PinnedItem app={app} key={app.id} selected={lit === app.id} />
+          ))}
+        </GlassBar>
+        <GlassButton icon="search" label="Search" onPress={openSearch} size={GLASS_BAR_HEIGHT} />
       </View>
-    </View>
+    </>
   )
-}
+})
+
+const TabItem = memo(function TabItem({ name, label, icon, selected, onGo }: { name: string; label: string; icon: IconName; selected: boolean; onGo: (name: string) => void }) {
+  const onPress = useCallback(() => onGo(name), [name, onGo])
+
+  return <GlassBarItem icon={icon} label={label} onPress={onPress} selected={selected} />
+})
+
+/** A pinned tile in the bar. It opens what the tile opens. */
+const PinnedItem = memo(function PinnedItem({ app, selected }: { app: AppTile; selected: boolean }) {
+  const t = useTheme()
+  const onPress = useCallback(() => openApp(app), [app])
+
+  return (
+    <GlassBarItem label={app.title} onPress={onPress} selected={selected}>
+      <AppGlyph colour={selected ? t.accent : t.muted} icon={app.icon} size={21} />
+    </GlassBarItem>
+  )
+})
 
 /**
  * Space a scrolling screen must leave at its end so the last row clears the
- * bar. On a phone with a home indicator the bar is 66 points high and 34
- * points above the edge: its top is at 100, and the last row stays 20 points
+ * bar. On a phone with a home indicator the bar is 54 points high and 34
+ * points above the edge: its top is at 88, and the last row stays 32 points
  * clear of it.
  */
 export const TAB_BAR_CLEARANCE = 120
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.md, alignItems: 'center' },
-  bar: {
-    flexDirection: 'row',
-    width: '100%',
-    maxWidth: 520,
-    padding: 6,
-    borderRadius: radius.lg + 4,
-    borderWidth: StyleSheet.hairlineWidth,
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 6
-  },
-  tab: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', gap: 3, borderRadius: radius.lg },
-  label: { fontSize: 11, fontWeight: '600' },
-  labelOn: { fontWeight: '700' },
-  mark: { position: 'absolute', bottom: 2, width: 18, height: 4, borderRadius: 2 }
+  wrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.md, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: space.sm }
 })

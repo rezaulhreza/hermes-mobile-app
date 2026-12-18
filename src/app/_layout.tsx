@@ -118,6 +118,7 @@ export default function RootLayout() {
           <Stack.Screen name="connectors" />
           <Stack.Screen name="ops" />
           <Stack.Screen name="terminal" options={{ animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="search" options={{ animation: 'fade', animationDuration: 180 }} />
           <Stack.Screen name="sign-in" options={{ presentation: 'modal' }} />
         </Stack>
       </SafeAreaProvider>
