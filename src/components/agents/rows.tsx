@@ -31,7 +31,10 @@ export const CHAT_INSET = SIDE + AGENT_FACE + space.md
 
 /** The face of an agent, drawn or a photo; a profile the list does not know gets a drawn face from its name. */
 export const AgentFace = memo(function AgentFace({ bot, agentKey, mood, size, t }: { bot?: Bot; agentKey: string; mood: FaceMood; size: number; t: Palette }) {
-  return bot ? <BotAvatar bot={bot} mood={mood} size={size} t={t} /> : <BotFace look={defaultLook(agentKey)} mood={mood} size={size} />
+  // An idle face is still: a hundred faces that sway and blink cost the UI thread and memory in a long list.
+  const moving = mood === 'idle' ? undefined : mood
+
+  return bot ? <BotAvatar bot={bot} mood={moving} size={size} still t={t} /> : <BotFace look={defaultLook(agentKey)} mood={moving} size={size} />
 })
 
 export interface AgentHeaderProps {
