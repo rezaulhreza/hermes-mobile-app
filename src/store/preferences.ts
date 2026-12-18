@@ -7,6 +7,8 @@ import * as SecureStore from 'expo-secure-store'
 import { atom } from 'nanostores'
 import { Appearance } from 'react-native'
 
+import { type HomeView, homeViewOf } from '@/core/home'
+
 import type { EngineName } from './voice-engine'
 
 export interface Preferences {
@@ -24,8 +26,10 @@ export interface Preferences {
   captions: boolean
   /** The Kanban boards pinned on this phone, by workspace id: they come first in the list of boards. */
   pinnedBoards: Record<string, string[]>
-  /** The bots open on the Chats home, by workspace id. A workspace with nothing saved opens its first bot. */
+  /** The agents open on the Agents home, by workspace id. A workspace with nothing saved opens its first agent. */
   openBots: Record<string, string[]>
+  /** The view options of the Agents home, by workspace id. A workspace with nothing saved has the defaults. */
+  homeView: Record<string, HomeView>
 }
 
 export type AppearanceChoice = 'system' | 'light' | 'dark'
@@ -36,7 +40,7 @@ function applyAppearance(choice: AppearanceChoice): void {
 }
 
 const STORAGE_KEY = 'hermes.preferences'
-const DEFAULTS: Preferences = { engine: 'auto', wake: false, roots: [], appearance: 'system', speaker: true, captions: true, pinnedBoards: {}, openBots: {} }
+const DEFAULTS: Preferences = { engine: 'auto', wake: false, roots: [], appearance: 'system', speaker: true, captions: true, pinnedBoards: {}, openBots: {}, homeView: {} }
 const ENGINES: readonly string[] = ['auto', 'deepgram', 'relay', 'gpt-live']
 
 export const $preferences = atom<Preferences>(DEFAULTS)
@@ -53,7 +57,8 @@ export async function loadPreferences(): Promise<void> {
       speaker: stored.speaker !== false,
       captions: stored.captions !== false,
       pinnedBoards: listsOf(stored.pinnedBoards),
-      openBots: listsOf(stored.openBots)
+      openBots: listsOf(stored.openBots),
+      homeView: Object.fromEntries(Object.entries(stored.homeView && typeof stored.homeView === 'object' ? stored.homeView : {}).map(([workspace, view]) => [workspace, homeViewOf(view)]))
     })
     applyAppearance($preferences.get().appearance)
   } catch {
