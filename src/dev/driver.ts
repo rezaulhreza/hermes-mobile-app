@@ -199,11 +199,18 @@ const helpers = {
     }
 
     requestAnimationFrame(frame)
-    await olderPage('sample-tools', ms)
+    const page = olderPage('sample-tools', ms)
+
+    // The user reaches the top while the page loads, so the spinner is on screen when the rows come.
+    await new Promise(resolve => setTimeout(resolve, 150))
+    list.scrollToOffset?.({ offset: 1e7, animated: false })
+    await page
     await new Promise(resolve => setTimeout(resolve, 1200))
     watching = false
 
-    return { start: Math.round(start), lowest: Math.round(Math.min(...offsets)), end: Math.round(metrics.offset), downMoves: offsets.filter((offset, index) => index > 0 && offset < offsets[index - 1] - 0.5).length, content: Math.round(metrics.contentLength) }
+    const top = Math.max(...offsets)
+
+    return { start: Math.round(start), top: Math.round(top), lowestAfterTop: Math.round(Math.min(...offsets.slice(offsets.indexOf(top)))), lowest: Math.round(Math.min(...offsets)), end: Math.round(metrics.offset), downMoves: offsets.filter((offset, index) => index > 0 && offset < offsets[index - 1] - 0.5).length }
   },
   /** Count the slow frames from now until the returned function is called. */
   watchFrames,
