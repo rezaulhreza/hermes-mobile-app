@@ -7,6 +7,8 @@
 import { requireOptionalNativeModule } from 'expo'
 import type { EventSubscription } from 'expo-modules-core'
 
+import { AudioGate } from '@/core/audio-gate'
+
 export interface DuplexOptions {
   /** The rate of the microphone frames, in Hz. */
   inputRate: number
@@ -29,7 +31,8 @@ export interface MicFrame {
 }
 
 interface DuplexModule {
-  start(options: DuplexOptions): Promise<{ voiceProcessing: boolean }>
+  /** False: a stop came before the start ended, and the audio is off again. */
+  start(options: DuplexOptions): Promise<boolean>
   stop(): void
   /** Numbers for a check of the audio path. */
   stats(): { taps: number; convertFailures: number; hardware: string; running: boolean; voiceProcessing: boolean }
@@ -48,5 +51,29 @@ interface DuplexModule {
   addListener(event: 'onInterruption', listener: (state: { reason: 'began' | 'ended' | 'failed'; message?: string }) => void): EventSubscription
 }
 
+type NativeModule = Omit<DuplexModule, 'start'> & { start(options: DuplexOptions): Promise<{ voiceProcessing: boolean }> }
+
+/**
+ * The native start runs on its own thread and the stop does not wait for it: every start and
+ * stop goes through one gate, so a stop is never overtaken by a start that ends later.
+ */
+function gated(native: NativeModule): DuplexModule {
+  const gate = new AudioGate<DuplexOptions>({ start: options => native.start(options), stop: () => native.stop() })
+
+  return {
+    start: options => gate.start(options),
+    stop: () => gate.stop(),
+    stats: () => native.stats(),
+    play: (pcm, sampleRate) => native.play(pcm, sampleRate),
+    playEncoded: (sound, fileExtension) => native.playEncoded(sound, fileExtension),
+    clear: () => native.clear(),
+    setMuted: muted => native.setMuted(muted),
+    setSpeaker: speaker => native.setSpeaker(speaker),
+    addListener: ((event: never, listener: never) => native.addListener(event, listener)) as DuplexModule['addListener']
+  }
+}
+
+const native = requireOptionalNativeModule<NativeModule>('HermesDuplexAudio')
+
 /** Null in a build made before the module was added. */
-export const duplexAudio = requireOptionalNativeModule<DuplexModule>('HermesDuplexAudio')
+export const duplexAudio: DuplexModule | null = native ? gated(native) : null
