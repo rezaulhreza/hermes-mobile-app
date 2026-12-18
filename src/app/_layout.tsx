@@ -109,7 +109,6 @@ export default function RootLayout() {
           <Stack.Screen name="voice" />
           <Stack.Screen name="providers" />
           <Stack.Screen name="keys" />
-          <Stack.Screen name="cron" />
           <Stack.Screen name="file" />
           <Stack.Screen name="room" />
           <Stack.Screen name="host" />
