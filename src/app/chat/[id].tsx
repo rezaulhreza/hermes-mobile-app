@@ -16,7 +16,6 @@ import {
   Share,
   StyleSheet,
   Text,
-  TextInput,
   View,
   useWindowDimensions
 } from 'react-native'
@@ -26,10 +25,11 @@ import { Answer } from '@/components/answer'
 import { ReadAloud } from '@/components/read-aloud'
 import { SelectText } from '@/components/select-text'
 import { ArrivalRow } from '@/components/arrival'
-import { DictationButton, DictationLine, SendSpokenButton, useDictation } from '@/components/dictation'
+import { Composer, type ComposerHandle } from '@/components/composer/composer'
+import { useStableCallback } from '@/components/use-stable-callback'
 import { TeachSheet } from '@/components/teach-sheet'
 import { AttachmentViewer, type ViewerTarget } from '@/components/attachment-viewer'
-import { SentAttachments, StagedAttachment } from '@/components/attachments'
+import { SentAttachments } from '@/components/attachments'
 import { BotAvatar, BotSheet } from '@/components/bot-sheet'
 import { CommandsSheet } from '@/components/commands-sheet'
 import { SayToAgent } from '@/components/draft-card'
@@ -52,13 +52,12 @@ import { AgentsCard, WorkSheet, WorkStrip } from '@/components/work-sheet'
 import { WorkingMark } from '@/components/working-mark'
 import { IconButton, type IconName, Notice } from '@/components/ui'
 import { parseMarkdown } from '@/core/markdown'
-import { botChoices, chatMentionParts, withBotChoices } from '@/core/mentions'
+import { chatMentionParts } from '@/core/mentions'
 import { $referencePlugins, loadReferencePlugins } from '@/store/commands'
 import { answerSources } from '@/core/sources'
 import { type Attachment, sentAttachment, type SentAttachment } from '@/core/attachments'
 import { botOfBotChat } from '@/core/bots'
 import { teachCommand } from '@/core/teach'
-import { activeTrigger, applyCompletion } from '@/core/composer'
 import { headLines, statusWords } from '@/core/format'
 import { modelLabel } from '@/core/models'
 import { screenWork } from '@/core/screen'
@@ -72,8 +71,6 @@ import {
   $shownSession,
   botOfChat,
   closeConversation,
-  completeDraft,
-  type Completions,
   type DraftEffect,
   liveSessionId,
   loadOlderHistory,
@@ -93,7 +90,7 @@ import { $requests, answerRequest } from '@/store/requests'
 import { tap } from '@/native/haptics'
 import { $screenHold } from '@/store/screen'
 import { $sessions, markSessionRead } from '@/store/sessions'
-import { $call, $callEnded, $callMuted, $callSession, $dictationNotice, endCall, setCallMuted, startCall } from '@/store/voice'
+import { $call, $callEnded, endCall, startCall } from '@/store/voice'
 import { lineOf, MONO, radius, space, TOUCH, type } from '@/theme/tokens'
 import { useKeyboardOpen } from '@/theme/use-keyboard'
 import { useTheme } from '@/theme/use-theme'
@@ -124,14 +121,12 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
   // started again on this route), the stored id opens it like any other.
   const [sessionId, setSessionId] = useState<string | null>(() => (params.live ? liveSessionId(params.id) : null))
   const [failure, setFailure] = useState<string | null>(null)
-  const [draft, setDraft] = useState('')
+  // The composer keeps the text of the field. The screen writes to it only through this handle.
+  const composer = useRef<ComposerHandle>(null)
   const [sheet, setSheet] = useState<'model' | 'commands' | null>(null)
   const [modelQuery, setModelQuery] = useState('')
   const [acting, setActing] = useState(false)
   const [tool, setTool] = useState<ToolTarget | null>(null)
-  // Only whether a call is open: the words and the phase of a call must not draw this whole screen again.
-  const call = useStore($callSession)
-  const callMuted = useStore($callMuted)
 
   // A call has no view outside this screen. It must not keep the microphone open after the user leaves.
   useEffect(
@@ -154,21 +149,6 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
     }
   }, [callEnded])
 
-  // Dictation into the field. With the send button of a dictation the words go to the agent, not into the field.
-  const dictation = useDictation({
-    draft,
-    setDraft,
-    onSend: text => {
-      if (sessionId) {
-        tap()
-        void sendDraft(sessionId, text).then(apply)
-      } else {
-        // A new chat has no session yet. Keep the words in the field for the send button.
-        setDraft(current => (current.trim() ? `${current.trimEnd()} ${text}` : text))
-      }
-    },
-    onFault: problem => $dictationNotice.set(problem instanceof Error ? problem.message : String(problem))
-  })
   const previewUrl = useStore($previews)[sessionId ?? '']?.url
   // The agent opened a page for the user: show it. The user can put it away; a new address shows again.
   const [putAway, setPutAway] = useState<string | null>(null)
@@ -290,7 +270,7 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
   const headBot = bot ?? bots?.find(known => (params.profile ? known.name === params.profile : known.isDefault))
   // The bot of this chat: every other bot can be named in a message ("@qa").
   const self = botOfChat(params.profile)
-  const plugins = useStore($referencePlugins) ?? []
+  const plugins = useStore($referencePlugins) ?? NO_PLUGINS
 
   // A message can refer to a thing of a plugin ("@issue:12"): the host says which plugins take one.
   useEffect(() => {
@@ -346,40 +326,11 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
       void clipboardHasImage().then(setCanPaste)
     }
   }, [adding])
-  const hasContent = draft.trim().length > 0 || staged.some(item => item.state === 'ready')
-  // An upload still running would miss the message it was picked for.
-  const canSend = Boolean(sessionId) && linkState === 'open' && hasContent && !staged.some(item => item.state === 'uploading')
-
-  const trigger = useMemo(() => activeTrigger(draft), [draft])
-  const [completions, setCompletions] = useState<Completions | null>(null)
-
-  // Ask for completions a moment after the last keystroke, and drop an answer
-  // that arrives after the draft has moved on.
-  useEffect(() => {
-    if (!sessionId || !trigger) {
-      return
-    }
-
-    let cancelled = false
-    const timer = setTimeout(() => {
-      void completeDraft(sessionId, trigger).then(result => !cancelled && setCompletions(result))
-    }, 120)
-
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
-    }
-  }, [sessionId, trigger])
-
-  // The bots come from the list the phone has, so they show at once and before the files of the host.
-  const shownCompletions = trigger
-    ? (trigger.kind === 'path' ? withBotChoices(botChoices(bots ?? [], trigger.word, self), completions?.items ?? [], bots ?? []) : (completions?.items ?? [])).slice(0, 8)
-    : []
 
   const apply = (effect: DraftEffect) => {
     switch (effect.kind) {
       case 'prefill':
-        return setDraft(effect.text)
+        return composer.current?.set(effect.text)
 
       case 'open':
         // Same screen, other conversation. The route follows, so a reload opens the right one.
@@ -397,32 +348,38 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
     }
   }
 
-  const send = (mode: SendMode = 'queue') => {
-    if (!sessionId || !canSend) {
-      return
+  // The composer sends the field, or the field with the final words of a dictation. True: it went.
+  const send = useStableCallback((text: string, mode: SendMode): boolean => {
+    const content = text.trim().length > 0 || staged.some(item => item.state === 'ready')
+
+    if (!sessionId || linkState !== 'open' || !content || staged.some(item => item.state === 'uploading')) {
+      return false
     }
 
-    const text = draft
     const form = waitingForm(requests)
+
+    tap()
 
     // The agent waits on a form: what the user types in the message field is the answer to it. A
     // message that waited for the turn would never go, because the turn waits for the form.
     if (form && text.trim() && !staged.length && !text.trimStart().startsWith('/')) {
-      setDraft('')
-      setCompletions(null)
-      tap()
+      void answerRequest(form.id, { kind: 'clarify', answers: answerInOwnWords(form.questions, text) })
 
-      return answerRequest(form.id, { kind: 'clarify', answers: answerInOwnWords(form.questions, text) })
+      return true
     }
 
-    setDraft('')
-    setCompletions(null)
     // The user's own message is the newest row. Show it, wherever the list was.
     setAwayFromEnd(false)
     list.current?.scrollToOffset({ offset: 0, animated: false })
-    tap()
     void sendDraft(sessionId, text, mode).then(apply)
-  }
+
+    return true
+  })
+  const toggleAdding = useStableCallback(() => setAdding(value => !value))
+  const openAttachment = useStableCallback((index: number) => setViewing({ items: staged.map(sentAttachment), index }))
+  const removeStaged = useStableCallback((id: string) => sessionId && removeAttachment(sessionId, id))
+  const stopThisTurn = useStableCallback(() => sessionId && void stopTurn(sessionId))
+  const startLiveVoice = useStableCallback(() => sessionId && startCall(sessionId).catch(say))
 
   // A card in an answer sends a line for the user: "Send it." under a draft.
   const sayToAgent = useCallback(
@@ -435,8 +392,6 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
     [sessionId]
   )
 
-  // During a turn a plain message can wait for the turn (send) or join it (steer).
-  const canSteer = running && canSend && !staged.length && !draft.trimStart().startsWith('/')
 
   // The bot a lesson is for: the bot of this chat, or the main bot.
   const teachName = (bots?.find(known => (params.profile ? known.name === params.profile : known.isDefault))?.title ?? 'this bot').trim()
@@ -566,40 +521,12 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
         ) : null}
 
         {sessionId ? <BackgroundPanel sessionId={sessionId} /> : null}
-        {sessionId ? <QueuePanel onEdit={text => setDraft(current => (current.trim() ? `${current.trimEnd()}\n${text}` : text))} sessionId={sessionId} /> : null}
+        {sessionId ? <QueuePanel onEdit={text => composer.current?.append(text, '\n')} sessionId={sessionId} /> : null}
         {sessionId ? <WorkStrip sessionId={sessionId} storedId={conversation?.storedId} /> : null}
         {sessionId ? <VoiceStrip sessionId={sessionId} /> : null}
-        <DictationLine />
         {sessionId ? <PreviewPill onOpen={() => setPutAway(null)} sessionId={sessionId} /> : null}
         {sessionId && (screen.running || holdsScreen) && !stripHidden ? (
           <ScreenPill onHide={() => setHiddenAt(rowCount)} onOpen={() => setWatching(true)} working={screen.running} />
-        ) : null}
-
-        {shownCompletions.length ? (
-          <View style={[styles.completions, { backgroundColor: t.paper, borderColor: t.line }]}>
-            {shownCompletions.map((item, index) => (
-              <Pressable
-                accessibilityRole="button"
-                key={`${item.text}:${index}`}
-                onPress={() => trigger && setDraft(applyCompletion(draft, trigger, item.text, completions?.replaceFrom))}
-                style={({ pressed }) => [
-                  styles.completion,
-                  index > 0 && { borderTopColor: t.line, borderTopWidth: StyleSheet.hairlineWidth },
-                  pressed && { backgroundColor: t.soft }
-                ]}
-              >
-                {'bot' in item && bots?.find(known => known.name === item.bot) ? <BotAvatar bot={bots.find(known => known.name === item.bot)!} size={26} t={t} /> : null}
-                <Text numberOfLines={1} style={[type.label, { color: t.ink }]}>
-                  {item.display || item.text}
-                </Text>
-                {item.meta ? (
-                  <Text numberOfLines={1} style={[type.small, styles.fill, { color: t.muted }]}>
-                    {item.meta}
-                  </Text>
-                ) : null}
-              </Pressable>
-            ))}
-          </View>
         ) : null}
 
         {adding ? (
@@ -639,83 +566,27 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
         ) : null}
 
         <View
-          style={[
-            styles.composer,
-            { backgroundColor: t.paper, borderColor: t.line },
-            // The keyboard covers the home indicator. Without it the composer sits just above the indicator.
-            !keyboardOpen && { marginBottom: Math.max(insets.bottom - 10, space.md) }
-          ]}
+          // The keyboard covers the home indicator. Without it the composer sits just above the indicator.
+          style={{ marginBottom: keyboardOpen ? space.md : Math.max(insets.bottom - 10, space.md) }}
         >
-          {staged.length ? (
-            <ScrollView contentContainerStyle={styles.chips} horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false}>
-              {staged.map(item => (
-                <StagedAttachment
-                  item={item}
-                  key={item.id}
-                  onOpen={() => setViewing({ items: staged.map(sentAttachment), index: staged.indexOf(item) })}
-                  onRemove={() => sessionId && removeAttachment(sessionId, item.id)}
-                />
-              ))}
-            </ScrollView>
-          ) : null}
-          <View style={styles.composerRow}>
-            <IconButton
-              disabled={!sessionId || linkState !== 'open'}
-              icon={adding ? 'x' : 'plus'}
-              label={adding ? 'Close the attachment list' : 'Add a photo or a file'}
-              onPress={() => setAdding(value => !value)}
-              soft
-            />
-            <TextInput
-              accessibilityLabel="Message"
-              autoCapitalize={draft.startsWith('/') || draft.startsWith('@') ? 'none' : 'sentences'}
-              multiline
-              onChangeText={setDraft}
-              placeholder={`Message ${headBot?.title ?? 'Hermes'}`}
-              placeholderTextColor={t.muted}
-              // An empty field is one line high. iOS keeps the height of the text that was sent until the next key.
-              style={[styles.input, type.body, { color: t.ink }, !draft && styles.inputEmpty]}
-            >
-              <MentionText parts={chatMentionParts(draft, bots ?? [], self, plugins)} typed />
-            </TextInput>
-            {canSteer ? (
-              <Pressable
-                accessibilityHint="The agent reads the message after its current step, in this turn"
-                accessibilityLabel="Steer"
-                accessibilityRole="button"
-                hitSlop={6}
-                onPress={() => send('steer')}
-                style={({ pressed }) => [styles.steer, { backgroundColor: t.soft }, pressed && styles.dim]}
-              >
-                <Text style={[type.label, { color: t.ink }]}>Steer</Text>
-              </Pressable>
-            ) : null}
-            {linkState === 'open' ? (
-              // The microphone stays, with or without words in the field, and in a new chat
-              // before its session exists: a dictation does not need a session.
-              call ? (
-                // Live voice has the microphone: the same button turns it off and on.
-                <IconButton icon={callMuted ? 'mic-off' : 'mic'} label={callMuted ? 'Turn the microphone on' : 'Mute'} onPress={() => setCallMuted(!callMuted)} />
-              ) : (
-                <DictationButton onPress={() => dictation.speak()} state={dictation.state} />
-              )
-            ) : null}
-            {running && !hasContent ? (
-              <IconButton icon="square" label="Stop" onPress={() => sessionId && void stopTurn(sessionId)} />
-            ) : !call && dictation.running ? (
-              <SendSpokenButton onPress={() => dictation.speak(true)} />
-            ) : !hasContent && sessionId && linkState === 'open' ? (
-              call ? null : <IconButton icon="waveform" label="Start Live voice" onPress={() => startCall(sessionId).catch(say)} />
-            ) : (
-              <IconButton
-                disabled={!canSend}
-                filled
-                icon="arrow-up"
-                label={running ? 'Queue for the next turn' : 'Send'}
-                onPress={() => send()}
-              />
-            )}
-          </View>
+          <Composer
+            adding={adding}
+            bots={bots}
+            linkOpen={linkState === 'open'}
+            onOpenAttachment={openAttachment}
+            onRemoveAttachment={removeStaged}
+            onSend={send}
+            onStartCall={startLiveVoice}
+            onStopTurn={stopThisTurn}
+            onToggleAdding={toggleAdding}
+            placeholder={`Message ${headBot?.title ?? 'Hermes'}`}
+            plugins={plugins}
+            ref={composer}
+            running={running}
+            self={self}
+            sessionId={sessionId}
+            staged={staged}
+          />
         </View>
       </KeyboardAvoidingView>
 
@@ -740,7 +611,7 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
       {sessionId && sideOpen ? (
         <SideChatSheet
           botName={bot?.title ?? 'Hermes'}
-          onAddToMessage={text => setDraft(current => (current.trim() ? `${current.trimEnd()}\n\n${text}` : text))}
+          onAddToMessage={text => composer.current?.append(text, '\n\n')}
           onClose={() => setSideOpen(false)}
           profile={params.profile}
           sessionId={sessionId}
@@ -770,7 +641,7 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
           <CommandsSheet
             onClose={() => setSheet(null)}
             onPick={command => {
-              setDraft(`${command} `)
+              composer.current?.set(`${command} `)
               setSheet(null)
             }}
             sessionId={sessionId}
@@ -783,6 +654,8 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
 }
 
 const NO_ATTACHMENTS: Attachment[] = []
+/** One empty list, so the composer does not draw again for a new empty one. */
+const NO_PLUGINS: string[] = []
 const NO_ITEMS: TranscriptItem[] = []
 // Closer to the end than this still counts as the end: a streamed line must not show the button.
 const END_SLACK = 160
@@ -925,7 +798,6 @@ const Row = memo(function Row({ item, final, onOpen, onTool }: RowProps) {
   }
 }, (before, after) => before.final === after.final && before.onOpen === after.onOpen && before.onTool === after.onTool && sameRow(before.item, after.item))
 
-/** The words of a dictation while the user talks. They go into the message field when the user stops. */
 /** The form the agent waits on in this chat, when a form is the one thing it waits on. */
 function waitingForm(requests: readonly AgentRequest[]): Extract<AgentRequest, { kind: 'clarify' }> | null {
   const only = requests.length === 1 ? requests[0] : null
@@ -1042,10 +914,7 @@ const styles = StyleSheet.create({
   // A sent message: ink, with a small corner where it points to its sender.
   bubble: { maxWidth: '100%', paddingHorizontal: space.md, paddingVertical: space.sm + 2, borderRadius: radius.lg - 4, borderBottomRightRadius: 4, gap: space.sm },
   teach: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  chips: { gap: space.sm, paddingHorizontal: space.xs, paddingBottom: space.sm },
-  composerRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
   waiting: { opacity: 0.6 },
-  steer: { minHeight: TOUCH, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: radius.pill },
   dim: { opacity: 0.55 },
   tool: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   requests: { flexGrow: 0, flexShrink: 0 },
@@ -1059,13 +928,5 @@ const styles = StyleSheet.create({
   limit: { padding: space.md, borderTopWidth: StyleSheet.hairlineWidth },
   completion: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: TOUCH, paddingHorizontal: space.md },
   output: { gap: space.xs, padding: space.md, borderRadius: radius.md },
-  outputText: { fontFamily: MONO, fontSize: 12, lineHeight: lineOf(17) },
-  composer: {
-    margin: space.md,
-    padding: space.sm,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth
-  },
-  inputEmpty: { height: TOUCH },
-  input: { flex: 1, minHeight: TOUCH, maxHeight: 160, paddingHorizontal: space.sm, paddingTop: 10, paddingBottom: 10 }
+  outputText: { fontFamily: MONO, fontSize: 12, lineHeight: lineOf(17) }
 })

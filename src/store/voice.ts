@@ -39,6 +39,7 @@ import {
 } from '@/core/live-voice'
 import { type GptLiveStatus, liveHistory } from '@/core/gpt-live'
 import { requestSummary } from '@/core/requests'
+import { dictationFaultLine } from '@/core/dictation'
 import { CALL_QUIET_LINE, type CallPhase, callQuietTooLong, DICTATION_QUIET_MS, dictationQuietNotice, speakable } from '@/core/voice'
 import { duplexAudio } from '@/native/duplex-audio'
 
@@ -865,8 +866,13 @@ export function interruptCall(): void {
   }
 }
 
-/** The live words of a dictation, while the user talks. */
-export const $dictationWords = atom('')
+/**
+ * The words of a dictation while the user talks: `said` is final (the parts before the last
+ * pause), `partial` is the live guess for the part the user says now and can still change.
+ */
+export const $dictationHeard = atom({ said: '', partial: '' })
+/** The loudness of the dictation microphone, 0 to 1, about twelve times a second. */
+export const $dictationLevel = atom(0)
 
 let endDictation: ((words: string) => void) | null = null
 /** End the listen that runs and give its words: the user is done talking. Null when no listen runs. */
@@ -876,7 +882,7 @@ let finishDictation: (() => void) | null = null
  * Listen and give the words back, for the message field. The user talks for
  * as long as they want: a pause does not end the listen, it ends one part,
  * and the parts add up. The listen ends when the user says so, with a second
- * call or with `finishDictation`. The words show in `$dictationWords` while
+ * call or with `finishDictation`. The words show in `$dictationHeard` while
  * the user talks, on a host with live speech-to-text, and after each part on
  * every host.
  */
@@ -910,7 +916,7 @@ export async function dictate(): Promise<string> {
   }
 
   $dictation.set('starting')
-  $dictationWords.set('')
+  $dictationHeard.set({ said: '', partial: '' })
   $dictationNotice.set(null)
   dictating = true
   const mine = ++dictationRun
@@ -980,6 +986,8 @@ export async function dictate(): Promise<string> {
         const pcm = fed ?? pcmBytes(frame.data)
         const level = fed ? frameLevel(fed) : frame.level
 
+        $dictationLevel.set(level)
+
         const engine = ears as RelayEngine | null
 
         if (engine) {
@@ -1009,17 +1017,23 @@ export async function dictate(): Promise<string> {
       return ''
     }
 
+    // The microphone is open and its frames are kept: the user can talk now.
+    $dictation.set('listening')
+    // A stop before the speech engine exists keeps what was said: the engine takes it when it starts.
+    let stopAsked = false
+    finishDictation = () => {
+      stopAsked = true
+    }
+
     // Whether the host writes the words down live. A busy host answers late: the
     // microphone is open already, and the words then come when the user stops.
     if (!host) {
       await Promise.race([loadEngines().catch(() => undefined), wait(HOST_WAIT_MS)])
     }
 
-    if ($dictation.get() !== 'starting') {
+    if (dictationRun !== mine || $dictation.get() === 'off') {
       return ''
     }
-
-    $dictation.set('listening')
 
     return await new Promise<string>(resolve => {
       endDictation = resolve
@@ -1033,9 +1047,9 @@ export async function dictate(): Promise<string> {
       const words = (partial = '') => [...said, partial.trim()].filter(Boolean).join(' ')
       const done = () => resolve(words())
       // A microphone that gives no sound, or goes quiet, ends the listen with what was said.
-      // The user gets one line above the field, not a fault screen.
+      // The user gets one line at the microphone, not a fault screen.
       dictationFault = message => {
-        $dictationNotice.set(`Dictation stopped: ${message}. Tap the microphone to try again.`)
+        $dictationNotice.set(dictationFaultLine(message))
         done()
       }
       // A listen that hears nothing does not hold the microphone open for ever. The words said so far are kept.
@@ -1052,7 +1066,7 @@ export async function dictate(): Promise<string> {
       waitForSpeech()
 
       const localEars = new RelayEngine(api, host?.liveStt ?? false, {
-        partial: text => $dictationWords.set(words(text)),
+        partial: text => $dictationHeard.set({ said: words(), partial: text.trim() }),
         hearing: () => {
           inTurn = true
           clearTimeout(idle ?? undefined)
@@ -1067,7 +1081,7 @@ export async function dictate(): Promise<string> {
             said.push(text.trim())
           }
 
-          $dictationWords.set(words())
+          $dictationHeard.set({ said: words(), partial: '' })
 
           if (finishing) {
             return done()
@@ -1080,9 +1094,9 @@ export async function dictate(): Promise<string> {
         stopWord: () => undefined,
         changed: () => undefined,
         // A host that does not answer must not throw away the words the user already said,
-        // and must not open a fault screen. Say why above the field and keep the words.
+        // and must not open a fault screen. Say why at the microphone and keep the words.
         lost: text => {
-          $dictationNotice.set(`Dictation stopped: ${text}`)
+          $dictationNotice.set(dictationFaultLine(text))
           done()
         }
       }, DICTATION_PREROLL_FRAMES, true)
@@ -1119,6 +1133,10 @@ export async function dictate(): Promise<string> {
       listeners.push({ remove: () => clearInterval(micWatch) })
       void localEars.start()
       early.splice(0).forEach(item => localEars.frame(item.pcm, item.level))
+
+      if (stopAsked) {
+        finishDictation?.()
+      }
     })
   } finally {
     clearTimeout(idle ?? undefined)
@@ -1139,7 +1157,8 @@ export async function dictate(): Promise<string> {
     // The audio of this dictation ends here. A newer dictation cannot start before this block ends.
     audio.stop()
 
-    $dictationWords.set('')
+    $dictationHeard.set({ said: '', partial: '' })
+    $dictationLevel.set(0)
     $dictation.set('off')
   }
 }
@@ -1168,8 +1187,24 @@ const MIC_RESTARTS_MAX = 2
 /** Time between the stop and the start of a restarted microphone. */
 const MIC_RESTART_PAUSE_MS = 150
 
+/** End a dictation with no words. */
 export function cancelDictation(): void {
-  endDictation?.('')
+  if (endDictation) {
+    endDictation('')
+  } else if ($dictation.get() !== 'off') {
+    // The microphone opens, or the host is asked what it can do: the dictation stops there.
+    $dictation.set('off')
+  }
+}
+
+/**
+ * Ask the host what speech engines it has before the first dictation, so the tap on the
+ * microphone does not wait for that answer. A host that does not answer is asked again at the tap.
+ */
+export function prepareDictation(): void {
+  if (!host && currentApi()) {
+    void loadEngines().catch(() => undefined)
+  }
 }
 
 const READ_STEP_MS = 200

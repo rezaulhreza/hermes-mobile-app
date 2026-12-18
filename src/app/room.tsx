@@ -10,7 +10,7 @@ import { Markdown } from '@/components/markdown'
 import { ReadAloud } from '@/components/read-aloud'
 import { AttachmentViewer, type ViewerTarget } from '@/components/attachment-viewer'
 import { SentAttachments, StagedAttachment } from '@/components/attachments'
-import { DictationButton, DictationLine, SendSpokenButton, useDictation } from '@/components/dictation'
+import { DictationControls, DictationNotice, DictationText, useDictation } from '@/components/dictation'
 import { MentionText } from '@/components/mention-text'
 import { RoomActivity } from '@/components/room-activity'
 import { RoomSettingsSheet } from '@/components/room-sheets'
@@ -215,7 +215,24 @@ export default function RoomScreen() {
   }
 
   // Dictation into the field, as in a chat. With its send button the words go to the group at once.
-  const dictation = useDictation({ draft, setDraft, onSend: send, onFault: error => setFault(faultWords(error)) })
+  const dictation = useDictation({ draft, setDraft, onSend: send })
+  const plusButton = <IconButton icon={adding ? 'x' : 'plus'} label={adding ? 'Close the attachment list' : 'Add a photo or a file'} onPress={() => setAdding(value => !value)} />
+  const messageField = (
+    <TextInput
+      accessibilityLabel="Message to the group"
+      autoCapitalize={typed === null ? 'sentences' : 'none'}
+      // While a dictation runs the field shows its words as they come: the user edits them after the stop.
+      editable={!dictation.running}
+      multiline
+      onChangeText={setDraft}
+      placeholder={thread ? 'Reply in the thread, or @ one' : room?.messages.length ? 'Start a new thread, or @ one' : 'Say something to all of them, or @ one'}
+      placeholderTextColor={t.muted}
+      ref={field}
+      style={[type.body, styles.input, { color: t.ink, backgroundColor: t.paper, borderColor: t.line }]}
+    >
+      {dictation.running ? <DictationText typed={dictation.typed} /> : <MentionText parts={roomMentionParts(draft, targets)} typed />}
+    </TextInput>
+  )
 
   return (
     <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={[styles.fill, { backgroundColor: t.bg }]}>
@@ -397,7 +414,6 @@ export default function RoomScreen() {
               </Pressable>
             </View>
           ) : null}
-          <DictationLine />
           {adding ? (
             <View style={[styles.choices, { backgroundColor: t.paper, borderColor: t.line }]}>
               {ROOM_FILE_SOURCES.map((source, index) => (
@@ -426,30 +442,29 @@ export default function RoomScreen() {
               ))}
             </ScrollView>
           ) : null}
+          <DictationNotice />
+          {dictation.running ? (
+            // A dictation: the words take the whole first row; the second has the waveform, Stop and Send.
+            <>
+              <View style={styles.sendRow}>{messageField}</View>
+              <View style={styles.sendRow}>
+                {plusButton}
+                <DictationControls onSend={dictation.sendNow} onStop={dictation.toggle} state={dictation.state} />
+              </View>
+            </>
+          ) : (
           <View style={styles.sendRow}>
-            <IconButton icon={adding ? 'x' : 'plus'} label={adding ? 'Close the attachment list' : 'Add a photo or a file'} onPress={() => setAdding(value => !value)} />
-            <TextInput
-              accessibilityLabel="Message to the group"
-              autoCapitalize={typed === null ? 'sentences' : 'none'}
-              multiline
-              onChangeText={setDraft}
-              placeholder={thread ? 'Reply in the thread, or @ one' : room.messages.length ? 'Start a new thread, or @ one' : 'Say something to all of them, or @ one'}
-              placeholderTextColor={t.muted}
-              ref={field}
-              style={[type.body, styles.input, { color: t.ink, backgroundColor: t.paper, borderColor: t.line }]}
-            >
-              <MentionText parts={roomMentionParts(draft, targets)} typed />
-            </TextInput>
+            {plusButton}
+            {messageField}
             {/* The microphone stays, with or without words in the field: a dictation goes after what is written. While a dictation runs, the same button ends it. */}
-            <DictationButton onPress={() => dictation.speak()} state={dictation.state} />
-            {dictation.running ? (
-              <SendSpokenButton onPress={() => dictation.speak(true)} />
-            ) : working && !draft.trim() && !staged.length ? (
+            <IconButton icon="mic" label="Dictate a message" onPress={dictation.toggle} />
+            {working && !draft.trim() && !staged.length ? (
               <IconButton icon="square" label="Stop the bots" onPress={() => void stopRoom(id).catch(error => setFault(faultWords(error)))} />
             ) : (
               <IconButton disabled={(!draft.trim() && !hasFiles) || sending || uploading} filled icon="arrow-up" label="Send to the group" onPress={() => send()} />
             )}
           </View>
+          )}
         </View>
       ) : null}
       {settings && room ? <RoomSettingsSheet onClose={() => setSettings(false)} onClosed={() => router.back()} room={room} team={team} /> : null}
