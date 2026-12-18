@@ -1,8 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
+import { KeyboardRoom } from '@/components/keyboard'
 import { CodeText } from '@/components/markdown'
 import { IconButton, Notice } from '@/components/ui'
 import { fileSize } from '@/core/format'
@@ -101,7 +102,7 @@ export default function FileScreen() {
       ) : file.binary ? (
         <Notice detail="The app shows and edits text files." icon="file" title="This file is not text" />
       ) : editing ? (
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.fill}>
+        <KeyboardRoom style={styles.fill}>
           <TextInput
             accessibilityLabel="File text"
             autoCapitalize="none"
@@ -114,7 +115,7 @@ export default function FileScreen() {
             textAlignVertical="top"
             value={draft}
           />
-        </KeyboardAvoidingView>
+        </KeyboardRoom>
       ) : (
         <ScrollView>
           {refusal ? <Text style={[type.small, styles.refusal, { color: t.muted }]}>{refusal}</Text> : null}

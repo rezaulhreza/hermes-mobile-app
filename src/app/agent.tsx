@@ -8,7 +8,7 @@ import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
 import { router, useLocalSearchParams } from 'expo-router'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, type ListRenderItem, Platform, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Alert, FlatList, type ListRenderItem, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { FilterIcon } from '@/components/agents/filter-icon'
@@ -18,6 +18,7 @@ import { useMinute } from '@/components/agents/use-minute'
 import { useStable } from '@/components/agents/use-stable'
 import { BotSheet } from '@/components/bot-sheet'
 import { Composer, type ComposerHandle } from '@/components/composer/composer'
+import { KeyboardLift, useBottomGap } from '@/components/keyboard'
 import { GlassButton, GlassPill, GlassView, NativeMenu, ScrollFade } from '@/components/glass'
 import { SessionActionsSheet } from '@/components/session-actions'
 import { Notice } from '@/components/ui'
@@ -34,7 +35,6 @@ import { $linkState } from '@/store/link'
 import { openChat } from '@/store/pane'
 import { $liveSessions, $sessions, $sessionWork, updateSession } from '@/store/sessions'
 import { space, type } from '@/theme/tokens'
-import { useKeyboardOpen } from '@/theme/use-keyboard'
 import { useTheme } from '@/theme/use-theme'
 
 const TOP_BAR = 60
@@ -256,8 +256,7 @@ const NewChatComposer = memo(function NewChatComposer({
   title: string
   onStart: (text: string) => Promise<void>
 }) {
-  const insets = useSafeAreaInsets()
-  const keyboardOpen = useKeyboardOpen()
+  const gap = useBottomGap()
   const composer = useRef<ComposerHandle>(null)
 
   const onSend = useStable((text: string, _mode: SendMode) => {
@@ -275,8 +274,8 @@ const NewChatComposer = memo(function NewChatComposer({
   })
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'position' : undefined} pointerEvents="box-none" style={styles.composer}>
-      <View style={{ marginBottom: keyboardOpen ? space.md : Math.max(insets.bottom - 10, space.md) }}>
+    <KeyboardLift pointerEvents="box-none" reserve={gap.reserve} style={styles.composer}>
+      <View style={{ marginBottom: gap.resting }}>
         <Composer
           adding={false}
           bots={bots}
@@ -295,7 +294,7 @@ const NewChatComposer = memo(function NewChatComposer({
           startsChat
         />
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardLift>
   )
 })
 

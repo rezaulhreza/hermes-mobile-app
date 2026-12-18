@@ -8,12 +8,13 @@
 import { useStore } from '@nanostores/react'
 import { router } from 'expo-router'
 import { useCallback, useEffect, useRef } from 'react'
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { type CardHandle, CatchUpCard } from '@/components/agents/catch-up-card'
 import { useStable } from '@/components/agents/use-stable'
 import { GlassButton, GlassPill } from '@/components/glass'
+import { KeyboardRoom } from '@/components/keyboard'
 import { Button } from '@/components/ui'
 import { type CatchUpAction, cardFallback, cardsLeft, caughtUpLine, currentCard } from '@/core/catch-up'
 import { chatTitle } from '@/core/home'
@@ -117,7 +118,7 @@ export default function CatchUp() {
   }
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={styles.fill}>
+    <KeyboardRoom reserve={insets.bottom} style={styles.fill}>
       <View style={[styles.top, { paddingTop: insets.top }]}>
         <GlassButton icon="chevron-left" label="Back to Agents" onPress={() => router.back()} />
         <View style={styles.fill}>
@@ -170,7 +171,7 @@ export default function CatchUp() {
           <Button label="Back to Agents" onPress={() => router.back()} tone="primary" />
         </View>
       ) : null}
-    </KeyboardAvoidingView>
+    </KeyboardRoom>
   )
 }
 

@@ -27,12 +27,13 @@
  */
 
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react'
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler'
 import Animated, { Easing, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { scheduleOnRN } from 'react-native-worklets'
 
+import { KeyboardRoom } from '@/components/keyboard'
 import { IconButton } from '@/components/ui'
 import { resistDrag, settleSheet, type SheetDetent, type SheetEdge, sheetSize } from '@/core/sheet'
 import { useTheme } from '@/theme/use-theme'
@@ -188,7 +189,8 @@ function Sheet({ visible, onClose, onGone, detent, edge, label, children }: Requ
     </GestureDetector>
   )
 
-  const Frame = detent === 'fit' && Platform.OS === 'ios' ? KeyboardAvoidingView : View
+
+  const Frame = detent === 'fit' ? KeyboardRoom : View
 
   return (
     <Modal animationType="none" onRequestClose={close} statusBarTranslucent transparent visible>
@@ -196,7 +198,8 @@ function Sheet({ visible, onClose, onGone, detent, edge, label, children }: Requ
         <Animated.View style={[StyleSheet.absoluteFill, styles.dim, dim]}>
           <Pressable accessibilityLabel={label} accessibilityRole="button" onPress={close} style={styles.fill} />
         </Animated.View>
-        <Frame behavior="padding" pointerEvents="box-none" style={[styles.fill, top ? styles.atTop : styles.atBottom]}>
+        {/* A `fit` sheet rises with the keyboard; a full or half sheet makes room inside, around its field. */}
+        <Frame pointerEvents="box-none" style={[styles.fill, top ? styles.atTop : styles.atBottom]}>
           <Animated.View
             accessibilityViewIsModal
             onLayout={event => onLayout(event.nativeEvent.layout.height)}

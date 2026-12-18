@@ -4,8 +4,6 @@ import { router } from 'expo-router'
 import { useState } from 'react'
 import {
   Image,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { GlassSheet, SheetCloseButton } from '@/components/glass'
+import { KeyboardRoom } from '@/components/keyboard'
 import { Button, Field, type IconName } from '@/components/ui'
 import { HermesApi } from '@/core/api'
 import {
@@ -79,7 +78,7 @@ export default function SignIn() {
 
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: t.bg }]}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.fill}>
+      <KeyboardRoom style={styles.fill}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.head}>
             <Image source={require('../../assets/images/icon.png')} style={styles.logo} />
@@ -178,7 +177,7 @@ export default function SignIn() {
           <Button busy={busy} label="Sign in" onPress={submit} tone="primary" />
           {hasWorkspace ? <Button label="Cancel" onPress={() => router.back()} /> : null}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
 
       <GlassSheet detent="fit" onClose={() => setChoosing(false)} visible={choosing}>
         <View style={styles.sheet}>

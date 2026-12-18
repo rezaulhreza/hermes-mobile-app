@@ -1,13 +1,14 @@
 import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
 import { useEffect, useMemo, useState } from 'react'
-import { ActivityIndicator, FlatList, Image, Keyboard, KeyboardAvoidingView, type LayoutChangeEvent, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, FlatList, Image, Keyboard, type LayoutChangeEvent, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler'
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg'
 
 import { GlassSheet, SheetCloseButton } from '@/components/glass'
+import { KeyboardRoom } from '@/components/keyboard'
 import { clampPan, clampZoom, dragPoints, fitScale, followPan, movePointer, picturePoint, SCREEN_KEYS, screenProblem, scrollSteps, type Size, tapPoint } from '@/core/screen'
 import {
   $screen,
@@ -84,7 +85,7 @@ export function ScreenView({ sessionId, storedId, visible, working, onClose }: P
 
   return (
     <Modal animationType="slide" onRequestClose={onClose} presentationStyle="fullScreen" visible={visible}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.fill, { backgroundColor: t.bg, paddingTop: insets.top }]}>
+      <KeyboardRoom reserve={Math.max(insets.bottom, space.md) - space.md} style={[styles.fill, { backgroundColor: t.bg, paddingTop: insets.top }]}>
         <View style={styles.head}>
           <View style={styles.fill}>
             <Text numberOfLines={1} style={[type.label, { color: t.ink }]}>
@@ -164,7 +165,7 @@ export function ScreenView({ sessionId, storedId, visible, working, onClose }: P
             </>
           )}
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
 
       <WindowSheet
         onClose={() => setPicking(false)}
