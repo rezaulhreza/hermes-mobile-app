@@ -10,7 +10,7 @@ import { Markdown } from '@/components/markdown'
 import { ReadAloud } from '@/components/read-aloud'
 import { AttachmentViewer, type ViewerTarget } from '@/components/attachment-viewer'
 import { SentAttachments, StagedAttachment } from '@/components/attachments'
-import { DictationButton, DictationLine, SendSpokenButton, useDictation } from '@/components/dictation'
+import { DictationButton, DictationNotice, SendSpokenButton, useDictation } from '@/components/dictation'
 import { MentionText } from '@/components/mention-text'
 import { RoomActivity } from '@/components/room-activity'
 import { RoomSettingsSheet } from '@/components/room-sheets'
@@ -215,7 +215,7 @@ export default function RoomScreen() {
   }
 
   // Dictation into the field, as in a chat. With its send button the words go to the group at once.
-  const dictation = useDictation({ draft, setDraft, onSend: send, onFault: error => setFault(faultWords(error)) })
+  const dictation = useDictation({ draft, setDraft, onSend: send })
 
   return (
     <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={[styles.fill, { backgroundColor: t.bg }]}>
@@ -397,7 +397,6 @@ export default function RoomScreen() {
               </Pressable>
             </View>
           ) : null}
-          <DictationLine />
           {adding ? (
             <View style={[styles.choices, { backgroundColor: t.paper, borderColor: t.line }]}>
               {ROOM_FILE_SOURCES.map((source, index) => (
@@ -426,14 +425,17 @@ export default function RoomScreen() {
               ))}
             </ScrollView>
           ) : null}
+          <DictationNotice />
           <View style={styles.sendRow}>
             <IconButton icon={adding ? 'x' : 'plus'} label={adding ? 'Close the attachment list' : 'Add a photo or a file'} onPress={() => setAdding(value => !value)} />
             <TextInput
               accessibilityLabel="Message to the group"
               autoCapitalize={typed === null ? 'sentences' : 'none'}
+              // While a dictation runs the field shows its words as they come: the user edits them after the stop.
+              editable={!dictation.running}
               multiline
               onChangeText={setDraft}
-              placeholder={thread ? 'Reply in the thread, or @ one' : room.messages.length ? 'Start a new thread, or @ one' : 'Say something to all of them, or @ one'}
+              placeholder={dictation.placeholder ?? (thread ? 'Reply in the thread, or @ one' : room.messages.length ? 'Start a new thread, or @ one' : 'Say something to all of them, or @ one')}
               placeholderTextColor={t.muted}
               ref={field}
               style={[type.body, styles.input, { color: t.ink, backgroundColor: t.paper, borderColor: t.line }]}

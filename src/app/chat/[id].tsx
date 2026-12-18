@@ -26,7 +26,7 @@ import { Answer } from '@/components/answer'
 import { ReadAloud } from '@/components/read-aloud'
 import { SelectText } from '@/components/select-text'
 import { ArrivalRow } from '@/components/arrival'
-import { DictationButton, DictationLine, SendSpokenButton, useDictation } from '@/components/dictation'
+import { DictationButton, DictationNotice, SendSpokenButton, useDictation } from '@/components/dictation'
 import { TeachSheet } from '@/components/teach-sheet'
 import { AttachmentViewer, type ViewerTarget } from '@/components/attachment-viewer'
 import { SentAttachments, StagedAttachment } from '@/components/attachments'
@@ -92,7 +92,7 @@ import { $requests, answerRequest } from '@/store/requests'
 import { tap } from '@/native/haptics'
 import { $screenHold } from '@/store/screen'
 import { $sessions, markSessionRead } from '@/store/sessions'
-import { $call, $callEnded, $callMuted, $callSession, $dictationNotice, endCall, setCallMuted, startCall } from '@/store/voice'
+import { $call, $callEnded, $callMuted, $callSession, endCall, setCallMuted, startCall } from '@/store/voice'
 import { lineOf, MONO, radius, space, TOUCH, type } from '@/theme/tokens'
 import { useKeyboardOpen } from '@/theme/use-keyboard'
 import { useTheme } from '@/theme/use-theme'
@@ -165,8 +165,7 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
         // A new chat has no session yet. Keep the words in the field for the send button.
         setDraft(current => (current.trim() ? `${current.trimEnd()} ${text}` : text))
       }
-    },
-    onFault: problem => $dictationNotice.set(problem instanceof Error ? problem.message : String(problem))
+    }
   })
   const previewUrl = useStore($previews)[sessionId ?? '']?.url
   // The agent opened a page for the user: show it. The user can put it away; a new address shows again.
@@ -567,7 +566,6 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
         {sessionId ? <QueuePanel onEdit={text => setDraft(current => (current.trim() ? `${current.trimEnd()}\n${text}` : text))} sessionId={sessionId} /> : null}
         {sessionId ? <WorkStrip sessionId={sessionId} storedId={conversation?.storedId} /> : null}
         {sessionId ? <VoiceStrip sessionId={sessionId} /> : null}
-        <DictationLine />
         {sessionId ? <PreviewPill onOpen={() => setPutAway(null)} sessionId={sessionId} /> : null}
         {sessionId && (screen.running || holdsScreen) && !stripHidden ? (
           <ScreenPill onHide={() => setHiddenAt(rowCount)} onOpen={() => setWatching(true)} working={screen.running} />
@@ -656,6 +654,7 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
               ))}
             </ScrollView>
           ) : null}
+          <DictationNotice />
           <View style={styles.composerRow}>
             <IconButton
               disabled={!sessionId || linkState !== 'open'}
@@ -667,9 +666,11 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
             <TextInput
               accessibilityLabel="Message"
               autoCapitalize={draft.startsWith('/') || draft.startsWith('@') ? 'none' : 'sentences'}
+              // While a dictation runs the field shows its words as they come: the user edits them after the stop.
+              editable={!dictation.running}
               multiline
               onChangeText={setDraft}
-              placeholder={`Message ${headBot?.title ?? 'Hermes'}`}
+              placeholder={dictation.placeholder ?? `Message ${headBot?.title ?? 'Hermes'}`}
               placeholderTextColor={t.muted}
               // An empty field is one line high. iOS keeps the height of the text that was sent until the next key.
               style={[styles.input, type.body, { color: t.ink }, !draft && styles.inputEmpty]}
@@ -964,7 +965,6 @@ function ToolProgress({ id }: { id: string }) {
   ) : null
 }
 
-/** The words of a dictation while the user talks. They go into the message field when the user stops. */
 /** The form the agent waits on in this chat, when a form is the one thing it waits on. */
 function waitingForm(requests: readonly AgentRequest[]): Extract<AgentRequest, { kind: 'clarify' }> | null {
   const only = requests.length === 1 ? requests[0] : null

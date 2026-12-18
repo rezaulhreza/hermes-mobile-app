@@ -1,62 +1,68 @@
 import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
 import { useEffect, useRef } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native'
 
-import { $dictation, $dictationNotice, $dictationWords, cancelDictation, dictate } from '@/store/voice'
-import { space, type } from '@/theme/tokens'
+import { dictationFaultLine, withDictation } from '@/core/dictation'
+import { $dictation, $dictationNotice, $dictationWords, dictate, prepareDictation } from '@/store/voice'
+import { radius, space, TOUCH, type } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 
 import { IconButton } from './ui'
 
-// One button for the whole of a dictation: the words of a part are written down while the user talks on.
-const BUTTON = {
-  off: { icon: 'mic', label: 'Dictate a message' },
-  starting: { icon: 'x', label: 'Cancel dictation' },
-  listening: { icon: 'check', label: 'Done talking' },
-  hearing: { icon: 'check', label: 'Done talking' },
-  transcribing: { icon: 'check', label: 'Done talking' }
-} as const
-
-const LINE = {
-  off: '',
-  starting: 'Opening the microphone…',
-  listening: 'Listening. Take your time. Tap ✓ to see the words, or the arrow to send them.',
-  hearing: 'Hearing you…',
-  transcribing: 'Writing it down…'
-} as const
+type DictationState = ReturnType<typeof $dictation.get>
 
 /**
- * Dictation for a message field, the same in a chat and in a group chat. A
- * pause does not end it: the user ends it. `speak()` starts a dictation, or
- * ends the one that runs and puts the words in the field, after what is
- * there, so the user reads them and sends. `speak(true)` ends it and gives
- * the words to `onSend`: no look at them.
+ * Dictation for a message field, the same in a chat and in a group chat. The
+ * words go into the field while the user talks, after what the user typed
+ * before the tap. A pause does not end it: the user ends it. `speak()` starts
+ * a dictation, or ends the one that runs: the final words then replace the
+ * live ones and the user reads, edits and sends. `speak(true)` ends it and
+ * gives the field to `onSend`, with no look at it.
  */
-export function useDictation({ draft, setDraft, onSend, onFault }: { draft: string; setDraft: (text: string) => void; onSend: (text: string) => void; onFault: (error: unknown) => void }) {
+export function useDictation({ draft, setDraft, onSend }: { draft: string; setDraft: (text: string) => void; onSend: (text: string) => void }) {
   const state = useStore($dictation)
+  const words = useStore($dictationWords)
   // The user ended the dictation with the send button.
   const sendSpoken = useRef(false)
+  // The field as it was at the tap: the words go after it.
   const typed = useRef('')
+  const latest = useRef(draft)
+  const running = state !== 'off'
 
-  // The dictation that ends later needs the field as it is then, not as it was at its start.
+  // A dictation that starts later needs the field as it is then.
   useEffect(() => {
-    typed.current = draft
+    latest.current = draft
   }, [draft])
+
+  // The host is asked what it can do before the first tap, so the tap does not wait for it.
+  useEffect(() => prepareDictation(), [])
+
+  // The live words, in the field while the user talks. The end of a dictation writes the final words.
+  useEffect(() => {
+    if (running && words) {
+      setDraft(withDictation(typed.current, words))
+    }
+  }, [running, words, setDraft])
 
   const speak = (andSend = false) => {
     sendSpoken.current = andSend
+    const starts = $dictation.get() === 'off'
+
+    if (starts) {
+      typed.current = latest.current
+    }
 
     dictate()
-      .then(words => {
+      .then(said => {
         // The call that ended a dictation gets no words: the words come to the call that started it.
-        if (!words) {
+        if (!starts) {
           return
         }
 
-        const text = typed.current.trim() ? `${typed.current.trimEnd()} ${words}` : words
+        const text = withDictation(typed.current, said)
 
-        if (sendSpoken.current) {
+        if (sendSpoken.current && text.trim()) {
           sendSpoken.current = false
           setDraft('')
           onSend(text)
@@ -64,15 +70,56 @@ export function useDictation({ draft, setDraft, onSend, onFault }: { draft: stri
           setDraft(text)
         }
       })
-      .catch(onFault)
+      .catch(error => {
+        // Nothing runs on after a fault: the field is as the user left it, and one line says why.
+        if (starts) {
+          setDraft(typed.current)
+        }
+
+        $dictationNotice.set(dictationFaultLine(error instanceof Error ? error.message : String(error)))
+      })
   }
 
-  return { state, speak, running: state !== 'off' && state !== 'starting' }
+  return {
+    state,
+    speak,
+    /** A dictation runs: the field shows its words and is not typed in. */
+    running,
+    /** The text of an empty field while the user is heard. */
+    placeholder: running ? (state === 'starting' ? 'Opening the microphone…' : 'Listening…') : null
+  }
 }
 
-/** The microphone of a message field. While a dictation runs it is the button that ends it. */
-export function DictationButton({ state, onPress }: { state: keyof typeof BUTTON; onPress: () => void }) {
-  return <IconButton icon={BUTTON[state].icon} label={BUTTON[state].label} onPress={() => onPress()} />
+const BUTTON: Record<DictationState, { label: string }> = {
+  off: { label: 'Dictate a message' },
+  starting: { label: 'Cancel dictation' },
+  listening: { label: 'Stop dictation' },
+  hearing: { label: 'Stop dictation' },
+  transcribing: { label: 'Stop dictation' }
+}
+
+/**
+ * The microphone of a message field. While a dictation runs it is the button that stops it. A
+ * microphone that is still opening shows that on the button itself.
+ */
+export function DictationButton({ state, onPress }: { state: DictationState; onPress: () => void }) {
+  const t = useTheme()
+
+  if (state === 'off') {
+    return <IconButton icon="mic" label={BUTTON.off.label} onPress={() => onPress()} />
+  }
+
+  return (
+    <Pressable
+      accessibilityLabel={BUTTON[state].label}
+      accessibilityRole="button"
+      hitSlop={(TOUCH - SIZE) / 2 + 2}
+      onPress={() => onPress()}
+      style={({ pressed }) => [styles.button, { backgroundColor: t.greenBg }, pressed && styles.dim]}
+    >
+      {state === 'starting' ? <ActivityIndicator color={t.green} size="small" /> : <Feather color={t.green} name="square" size={15} />}
+    </Pressable>
+  )
 }
 
 /** The short way out of a dictation: the words go as they are, with no look at them. */
@@ -80,14 +127,11 @@ export function SendSpokenButton({ onPress }: { onPress: () => void }) {
   return <IconButton filled icon="arrow-up" label="Send what I said" onPress={() => onPress()} />
 }
 
-/** Over the message field while a dictation runs: what it does, then the words, and a way to call it off. */
-export function DictationLine() {
+/** Why the last dictation stopped, in one line next to the microphone. It goes after a short time, or with a tap. */
+export function DictationNotice() {
   const t = useTheme()
-  const words = useStore($dictationWords)
-  const state = useStore($dictation)
   const notice = useStore($dictationNotice)
 
-  // A dictation that ended on its own says why for a short time.
   useEffect(() => {
     if (!notice) {
       return
@@ -98,36 +142,23 @@ export function DictationLine() {
     return () => clearTimeout(timer)
   }, [notice])
 
-  if (state === 'off') {
-    return notice ? (
-      <View accessibilityLiveRegion="polite" style={[styles.line, { backgroundColor: t.soft }]}>
-        <Feather color={t.muted} name="mic-off" size={14} />
-        <Text style={[type.small, styles.words, { color: t.ink }]}>{notice}</Text>
-        <Pressable accessibilityLabel="Close the message" accessibilityRole="button" hitSlop={10} onPress={() => $dictationNotice.set(null)}>
-          <Feather color={t.muted} name="x" size={16} />
-        </Pressable>
-      </View>
-    ) : null
-  }
-
-  return (
-    <View accessibilityLiveRegion="polite" style={[styles.line, { backgroundColor: t.greenBg }]}>
-      <Feather color={t.green} name="mic" size={14} />
-      {/* A long dictation shows its newest words: the start is cut, not the end. */}
-      <Text ellipsizeMode="head" numberOfLines={3} style={[type.small, styles.words, { color: words ? t.ink : t.muted }]}>
-        {words || LINE[state]}
+  return notice ? (
+    <Pressable accessibilityHint="Closes the message" accessibilityLiveRegion="polite" accessibilityRole="button" onPress={() => $dictationNotice.set(null)} style={styles.notice}>
+      <Feather color={t.muted} name="mic-off" size={13} />
+      <Text numberOfLines={1} style={[type.small, styles.noticeText, { color: t.muted }]}>
+        {notice}
       </Text>
-      <Pressable accessibilityLabel="Cancel dictation" accessibilityRole="button" hitSlop={10} onPress={cancelDictation}>
-        <Feather color={t.muted} name="x" size={16} />
-      </Pressable>
-    </View>
-  )
+    </Pressable>
+  ) : null
 }
 
-/** How long the reason for an automatic stop stays above the message field. */
+/** How long the reason for a stop stays next to the microphone. */
 const NOTICE_MS = 10_000
+const SIZE = 36
 
 const styles = StyleSheet.create({
-  line: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm },
-  words: { flex: 1 }
+  button: { width: SIZE, height: SIZE, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  dim: { opacity: 0.55 },
+  notice: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: space.xs, paddingHorizontal: space.md, paddingTop: space.xs },
+  noticeText: { flexShrink: 1 }
 })
