@@ -167,7 +167,8 @@ const helpers = {
    * Scroll the chat to its top, load an older page there (see `olderPage`) and
    * follow the scroll position on every frame: the content the user reads must
    * not move. An inverted list counts its offset from the newest row, so the
-   * position must never go down while the page comes.
+   * position must never go down while the page comes. A release build has no
+   * tree to search: there the chat screen may leave its list in `__chatList`.
    */
   topLoad: async (ms = 500) => {
     const list = fibers()
@@ -176,7 +177,7 @@ const helpers = {
 
         return typeof node?.scrollToOffset === 'function' ? [node] : []
       })
-      .at(-1)
+      .at(-1) ?? (globalThis as { __chatList?: ScrollingList }).__chatList
     // A FlatList keeps the position in the VirtualizedList it wraps.
     const metrics = list?._scrollMetrics ?? list?._listRef?._scrollMetrics
 
