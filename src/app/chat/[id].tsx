@@ -304,6 +304,10 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
     setAwayFromEnd(away)
   }
 
+  // A finger on the list holds the rows still at once. Without it, each streamed piece moved the
+  // rows under the finger until the drag ended, and the user could not scroll back while it streamed.
+  const onDragStart = () => setAwayFromEnd(true)
+
   const toEnd = () => {
     setAwayFromEnd(false)
     list.current?.scrollToOffset({ offset: 0, animated: true })
@@ -476,8 +480,10 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
               inverted={newestFirst.length > 0}
               keyExtractor={item => item.key}
               keyboardDismissMode="interactive"
-              // A user who reads older rows stays there while the answer grows under them.
-              maintainVisibleContentPosition={awayFromEnd ? { minIndexForVisible: 0 } : undefined}
+              // A user who reads older rows stays there while the answer grows under them. The anchor is
+              // the first row after the newest: the newest row is the one that grows, and its own start
+              // never moves, so holding it let the rows slide under the finger.
+              maintainVisibleContentPosition={awayFromEnd ? HOLD_READING_PLACE : undefined}
               // The list is upside down: its footer is above the oldest row on screen.
               ListFooterComponent={conversation?.history?.loading ? <ActivityIndicator color={t.muted} style={styles.older} /> : null}
               maxToRenderPerBatch={8}
@@ -485,6 +491,7 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
               onEndReached={() => sessionId && void loadOlderHistory(sessionId)}
               onEndReachedThreshold={1.5}
               onMomentumScrollEnd={onUserScroll}
+              onScrollBeginDrag={onDragStart}
               onScrollEndDrag={onUserScroll}
               ref={list}
               renderItem={({ item }) => <Row final={finals.has(item.key)} item={item} onOpen={setViewing} onTool={setTool} />}
@@ -650,6 +657,7 @@ const NO_PLUGINS: string[] = []
 const NO_ITEMS: TranscriptItem[] = []
 // Closer to the end than this still counts as the end: a streamed line must not show the button.
 const END_SLACK = 160
+const HOLD_READING_PLACE = { minIndexForVisible: 1 }
 
 const ATTACH_SOURCES: { id: AttachSource; label: string; icon: IconName }[] = [
   { id: 'photos', label: 'Photos and videos', icon: 'image' },
