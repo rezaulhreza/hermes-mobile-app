@@ -73,8 +73,8 @@ export const ScreenHeader = memo(function ScreenHeader({ title, subtitle, leave 
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: HEADER_BUTTON, paddingHorizontal: space.lg, paddingTop: space.xs, paddingBottom: space.sm },
-  // The two sides are as wide as each other, so the title stays in the centre of the screen.
-  side: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minWidth: HEADER_BUTTON * 2 + space.sm },
+  // Each side is at least one button wide, so the title stays near the centre of the screen.
+  side: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minWidth: HEADER_BUTTON },
   end: { justifyContent: 'flex-end' },
   middle: { flex: 1, alignItems: 'center' },
   title: { fontSize: 17, fontWeight: '600', letterSpacing: -0.2 },
