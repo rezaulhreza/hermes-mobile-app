@@ -16,21 +16,36 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 
 import { useTheme } from '@/theme/use-theme'
 
+// The ground is solid next to the edge, then fades out: as in ChatGPT. At the bottom the last quarter
+// is solid, so nothing shows in the strip under the composer or the tab bar. SVG needs the stops in
+// rising order, so the bottom edge lists them from clear to solid.
+const TOP_STOPS = [
+  { offset: '0', opacity: 1 },
+  { offset: '0.25', opacity: 0.85 },
+  { offset: '1', opacity: 0 }
+]
+const BOTTOM_STOPS = [
+  { offset: '0', opacity: 0 },
+  { offset: '0.5', opacity: 0.85 },
+  { offset: '0.75', opacity: 1 },
+  { offset: '1', opacity: 1 }
+]
+
 export const ScrollFade = memo(function ScrollFade({ edge, height, colour }: { edge: 'top' | 'bottom'; height: number; colour?: string }) {
   const t = useTheme()
   const ground = colour ?? t.bg
   const id = `fade-${edge}`
-  // The ground stays solid for the first quarter, then fades out: as in ChatGPT.
-  const stops = edge === 'top' ? { solid: '0', mid: '0.25', clear: '1' } : { solid: '1', mid: '0.75', clear: '0' }
+  const stops = edge === 'top' ? TOP_STOPS : BOTTOM_STOPS
 
   return (
     <View pointerEvents="none" style={[styles.fade, edge === 'top' ? styles.top : styles.bottom, { height }]}>
-      <Svg height="100%" width="100%">
+      {/* react-native-svg keeps the size of its first draw when the view grows: a new height draws a new SVG. */}
+      <Svg height={height} key={height} width="100%">
         <Defs>
           <LinearGradient id={id} x1="0" x2="0" y1="0" y2="1">
-            <Stop offset={stops.solid} stopColor={ground} stopOpacity={1} />
-            <Stop offset={stops.mid} stopColor={ground} stopOpacity={0.85} />
-            <Stop offset={stops.clear} stopColor={ground} stopOpacity={0} />
+            {stops.map(stop => (
+              <Stop key={stop.offset} offset={stop.offset} stopColor={ground} stopOpacity={stop.opacity} />
+            ))}
           </LinearGradient>
         </Defs>
         <Rect fill={`url(#${id})`} height="100%" width="100%" />
