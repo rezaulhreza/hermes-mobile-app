@@ -153,17 +153,16 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
     }
   }, [callEnded])
 
-  // Dictation into the field. With the send button of a dictation the words go to the agent, not into the field.
+  // Dictation into the field. Send while the microphone listens sends the field, typed and dictated words, as Send does.
   const dictation = useDictation({
     draft,
     setDraft,
     onSend: text => {
       if (sessionId) {
-        tap()
-        void sendDraft(sessionId, text).then(apply)
+        send('queue', text)
       } else {
         // A new chat has no session yet. Keep the words in the field for the send button.
-        setDraft(current => (current.trim() ? `${current.trimEnd()} ${text}` : text))
+        setDraft(text)
       }
     }
   })
@@ -394,12 +393,14 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
     }
   }
 
-  const send = (mode: SendMode = 'queue') => {
-    if (!sessionId || !canSend) {
+  // `text` is the field, or the field with the final words of a dictation that the send ended.
+  const send = (mode: SendMode = 'queue', text = draft) => {
+    const content = text.trim().length > 0 || staged.some(item => item.state === 'ready')
+
+    if (!sessionId || linkState !== 'open' || !content || staged.some(item => item.state === 'uploading')) {
       return
     }
 
-    const text = draft
     const form = waitingForm(requests)
 
     // The agent waits on a form: what the user types in the message field is the answer to it. A

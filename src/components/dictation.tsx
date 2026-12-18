@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native'
 
 import { dictationFaultLine, withDictation } from '@/core/dictation'
-import { $dictation, $dictationNotice, $dictationWords, dictate, prepareDictation } from '@/store/voice'
+import { $dictation, $dictationNotice, $dictationWords, cancelDictation, dictate, prepareDictation } from '@/store/voice'
 import { radius, space, TOUCH, type } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 
@@ -18,12 +18,13 @@ type DictationState = ReturnType<typeof $dictation.get>
  * before the tap. A pause does not end it: the user ends it. `speak()` starts
  * a dictation, or ends the one that runs: the final words then replace the
  * live ones and the user reads, edits and sends. `speak(true)` ends it and
- * gives the field to `onSend`, with no look at it.
+ * gives the field, typed text and dictated words, to `onSend` when the final
+ * words are in, or after a short wait with the words the field shows.
  */
 export function useDictation({ draft, setDraft, onSend }: { draft: string; setDraft: (text: string) => void; onSend: (text: string) => void }) {
   const state = useStore($dictation)
   const words = useStore($dictationWords)
-  // The user ended the dictation with the send button.
+  // The user ended the dictation with the send button: the field goes when the final words are in.
   const sendSpoken = useRef(false)
   // The field as it was at the tap: the words go after it.
   const typed = useRef('')
@@ -45,39 +46,64 @@ export function useDictation({ draft, setDraft, onSend }: { draft: string; setDr
     }
   }, [running, words, setDraft])
 
-  const speak = (andSend = false) => {
-    sendSpoken.current = andSend
-    const starts = $dictation.get() === 'off'
+  // Each dictation started here has a number. A result for an older number is not used.
+  const run = useRef(0)
+  // The send of the screen as it is now, not as it was at the tap.
+  const send = useRef(onSend)
 
-    if (starts) {
+  useEffect(() => {
+    send.current = onSend
+  }, [onSend])
+
+  const finish = (text: string) => {
+    if (sendSpoken.current && text.trim()) {
+      sendSpoken.current = false
+      setDraft('')
+      send.current(text)
+    } else {
+      sendSpoken.current = false
+      setDraft(text)
+    }
+  }
+
+  const speak = (andSend = false) => {
+    if ($dictation.get() === 'off') {
       typed.current = latest.current
+      sendSpoken.current = false
+      const mine = ++run.current
+
+      dictate()
+        .then(said => run.current === mine && finish(withDictation(typed.current, said)))
+        .catch(error => {
+          // Nothing runs on after a fault: the field keeps what the user typed, and one line says why.
+          if (run.current === mine) {
+            sendSpoken.current = false
+            setDraft(typed.current)
+          }
+
+          $dictationNotice.set(dictationFaultLine(error instanceof Error ? error.message : String(error)))
+        })
+
+      return
     }
 
-    dictate()
-      .then(said => {
-        // The call that ended a dictation gets no words: the words come to the call that started it.
-        if (!starts) {
-          return
-        }
+    if (andSend) {
+      sendSpoken.current = true
+      const mine = run.current
 
-        const text = withDictation(typed.current, said)
-
-        if (sendSpoken.current && text.trim()) {
-          sendSpoken.current = false
-          setDraft('')
-          onSend(text)
-        } else {
-          setDraft(text)
+      // The final words have a short time to come. A slow host does not hold the message: it goes
+      // with the words the field shows, and the dictation stops.
+      setTimeout(() => {
+        if (run.current === mine && sendSpoken.current) {
+          run.current += 1
+          finish(withDictation(typed.current, $dictationWords.get()))
+          cancelDictation()
         }
-      })
-      .catch(error => {
-        // Nothing runs on after a fault: the field is as the user left it, and one line says why.
-        if (starts) {
-          setDraft(typed.current)
-        }
+      }, SEND_WAIT_MS)
+    }
 
-        $dictationNotice.set(dictationFaultLine(error instanceof Error ? error.message : String(error)))
-      })
+    // The second tap ends the dictation. Its words come to the call that started it.
+    dictate().catch(() => undefined)
   }
 
   return {
@@ -122,9 +148,9 @@ export function DictationButton({ state, onPress }: { state: DictationState; onP
   )
 }
 
-/** The short way out of a dictation: the words go as they are, with no look at them. */
+/** Send while the microphone listens: the dictation stops, and the field goes with its final words. */
 export function SendSpokenButton({ onPress }: { onPress: () => void }) {
-  return <IconButton filled icon="arrow-up" label="Send what I said" onPress={() => onPress()} />
+  return <IconButton filled icon="arrow-up" label="Send" onPress={() => onPress()} />
 }
 
 /** Why the last dictation stopped, in one line next to the microphone. It goes after a short time, or with a tap. */
@@ -152,6 +178,8 @@ export function DictationNotice() {
   ) : null
 }
 
+/** How long a send during a dictation waits for the final words. */
+const SEND_WAIT_MS = 2500
 /** How long the reason for a stop stays next to the microphone. */
 const NOTICE_MS = 10_000
 const SIZE = 36
