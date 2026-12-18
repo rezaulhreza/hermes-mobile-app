@@ -1,6 +1,6 @@
 import { useStore } from '@nanostores/react'
 import { Redirect, router, Tabs } from 'expo-router'
-import { type ComponentProps, memo, useCallback, useMemo } from 'react'
+import { type ComponentProps, memo, useCallback } from 'react'
 import { StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -17,14 +17,12 @@ import { useTheme } from '@/theme/use-theme'
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0]
 
-/** The tabs of the bar. Workspace and Settings are tabs too, opened from Apps; they show in the bar only when pinned. */
+/** The tabs of the bar. Every other screen opens from Apps, over the tabs. */
 const TABS: readonly { name: string; label: string; icon: IconName }[] = [
   { name: 'index', label: 'Agents', icon: 'message-circle' },
   { name: 'routines', label: 'Routines', icon: 'clock' },
   { name: 'apps', label: 'Apps', icon: 'grid' }
 ]
-
-const HIDDEN_TABS = ['workspace', 'settings'] as const
 
 export default function TabsLayout() {
   const loaded = useStore($workspacesLoaded)
@@ -42,9 +40,6 @@ export default function TabsLayout() {
     <Tabs screenOptions={{ headerShown: false, animation: 'none', lazy: true }} tabBar={renderTabBar}>
       {TABS.map(tab => (
         <Tabs.Screen key={tab.name} name={tab.name} options={{ title: tab.label }} />
-      ))}
-      {HIDDEN_TABS.map(name => (
-        <Tabs.Screen key={name} name={name} />
       ))}
     </Tabs>
   )
@@ -85,13 +80,6 @@ const FloatingTabBar = memo(function FloatingTabBar({ state, navigation }: Pick<
     [current, navigation, state.routes]
   )
 
-  // A tab out of the bar (Workspace, Settings) was opened from Apps: Apps stays lit, unless the tab is pinned.
-  const lit = useMemo(() => {
-    const pinnedTab = pinned.find(app => 'tab' in app.opens && app.opens.tab === current)
-
-    return pinnedTab ? pinnedTab.id : (HIDDEN_TABS as readonly string[]).includes(current ?? '') ? 'apps' : current
-  }, [current, pinned])
-
   return (
     <>
       <ScrollFade edge="bottom" height={bottom + GLASS_BAR_HEIGHT + 40} />
@@ -101,10 +89,10 @@ const FloatingTabBar = memo(function FloatingTabBar({ state, navigation }: Pick<
       >
         <GlassBar>
           {TABS.map(tab => (
-            <TabItem icon={tab.icon} key={tab.name} label={tab.label} name={tab.name} onGo={go} selected={lit === tab.name} />
+            <TabItem icon={tab.icon} key={tab.name} label={tab.label} name={tab.name} onGo={go} selected={current === tab.name} />
           ))}
           {pinned.map(app => (
-            <PinnedItem app={app} key={app.id} selected={lit === app.id} />
+            <PinnedItem app={app} key={app.id} />
           ))}
         </GlassBar>
         <GlassButton icon="search" label="Search" onPress={openSearch} size={GLASS_BAR_HEIGHT} />
@@ -119,14 +107,14 @@ const TabItem = memo(function TabItem({ name, label, icon, selected, onGo }: { n
   return <GlassBarItem icon={icon} label={label} onPress={onPress} selected={selected} />
 })
 
-/** A pinned tile in the bar. It opens what the tile opens. */
-const PinnedItem = memo(function PinnedItem({ app, selected }: { app: AppTile; selected: boolean }) {
+/** A pinned tile in the bar. It opens its screen over the tabs, so it is never the lit tab. */
+const PinnedItem = memo(function PinnedItem({ app }: { app: AppTile }) {
   const t = useTheme()
   const onPress = useCallback(() => openApp(app), [app])
 
   return (
-    <GlassBarItem label={app.title} onPress={onPress} selected={selected}>
-      <AppGlyph colour={selected ? t.accent : t.muted} icon={app.icon} size={21} />
+    <GlassBarItem label={app.title} onPress={onPress} selected={false}>
+      <AppGlyph colour={t.muted} icon={app.icon} size={21} />
     </GlassBarItem>
   )
 })

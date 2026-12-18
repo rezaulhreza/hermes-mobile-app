@@ -2,8 +2,9 @@ import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
 import { router } from 'expo-router'
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { ScreenHeader } from '@/components/screen-header'
 import { Button, Card } from '@/components/ui'
 import { HermesApi } from '@/core/api'
 import type { Workspace } from '@/core/workspaces'
@@ -14,8 +15,6 @@ import { forgetCached } from '@/store/cache'
 import { $workspaces, forgetWorkspace, switchWorkspace } from '@/store/workspaces'
 import { radius, space, TOUCH, type } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
-
-import { TAB_BAR_CLEARANCE } from './_layout'
 
 /** What the Notifications row says for each answer of the system. */
 const PUSH_TEXT: Record<PushState['permission'], (push: PushState) => string> = {
@@ -34,6 +33,7 @@ const APPEARANCES: readonly { value: AppearanceChoice; label: string }[] = [
 
 export default function Settings() {
   const t = useTheme()
+  const insets = useSafeAreaInsets()
   const { appearance } = useStore($preferences)
   const { workspaces, activeId } = useStore($workspaces)
   const linkState = useStore($linkState)
@@ -60,10 +60,9 @@ export default function Settings() {
     ])
 
   return (
-    <SafeAreaView edges={['top']} style={[styles.fill, { backgroundColor: t.bg }]}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text style={[type.title, { color: t.ink }]}>Settings</Text>
-
+    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.fill, { backgroundColor: t.bg }]}>
+      <ScreenHeader title="Settings" />
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, space.lg) + space.lg }]}>
         <Text style={[type.small, styles.section, { color: t.muted }]}>For the agent</Text>
         <Card style={styles.card}>
           <Pressable
@@ -200,7 +199,6 @@ const styles = StyleSheet.create({
   content: {
     padding: space.lg,
     gap: space.md,
-    paddingBottom: TAB_BAR_CLEARANCE,
     maxWidth: 760,
     width: '100%',
     alignSelf: 'center'

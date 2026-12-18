@@ -3,8 +3,10 @@ import { useStore } from '@nanostores/react'
 import { useCallback, useState } from 'react'
 import { router, useFocusEffect } from 'expo-router'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { GlassButton, GlassPill } from '@/components/glass'
+import { ScreenHeader } from '@/components/screen-header'
 import { Button, type IconName, Notice } from '@/components/ui'
 import { ChangesPanel } from '@/components/workspace/changes-panel'
 import { FilesPanel } from '@/components/workspace/files-panel'
@@ -16,8 +18,6 @@ import { $shells, closeShell, loadShells } from '@/store/shell'
 import { $changes, $root } from '@/store/workspace'
 import { dark, MONO, radius, space, type } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
-
-import { TAB_BAR_CLEARANCE } from './_layout'
 
 const PANELS = [
   { name: 'files', label: 'Files', icon: 'folder' },
@@ -31,10 +31,12 @@ type Panel = (typeof PANELS)[number]['name']
  * A folder on the Hermes host: its files, its git changes and a preview. Only
  * the panel on screen is mounted, so a panel that is not shown holds no list
  * and no web page. The terminal is a mode of its own: its button is in the
- * header in every state, also with no folder chosen.
+ * header in every state, also with no folder chosen. The folder pill under
+ * the header opens the list of folders.
  */
 export default function Workspace() {
   const t = useTheme()
+  const insets = useSafeAreaInsets()
   const root = useStore($root)
   const linkState = useStore($linkState)
   const changed = useStore($changes).files.length
@@ -47,8 +49,9 @@ export default function Workspace() {
     setEndingAll(false)
     void Promise.all($shells.get().map(shell => closeShell(shell.id).catch(() => undefined)))
   }
-  // The panels leave room for the bar of the shells over the tab bar.
-  const bottom = TAB_BAR_CLEARANCE + (shells.length ? 56 : 0)
+  // The panels leave room for the bar of the shells at the foot of the screen.
+  const foot = Math.max(insets.bottom, space.md)
+  const bottom = foot + space.md + (shells.length ? 56 : 0)
 
   // The shells keep running on the host after the terminal closes: the bar under the panels says so.
   useFocusEffect(
@@ -60,36 +63,22 @@ export default function Workspace() {
   )
 
   return (
-    <SafeAreaView edges={['top']} style={[styles.fill, { backgroundColor: t.bg }]}>
-      <View style={styles.header}>
-        <Pressable
-          accessibilityHint="Opens the list of folders"
-          accessibilityLabel={root ? `Folder: ${baseName(root)}` : 'Open a folder'}
-          accessibilityRole="button"
-          disabled={linkState !== 'open'}
-          onPress={() => setChoosing(true)}
-          style={styles.fill}
-        >
-          <Text style={[type.small, { color: t.muted }]}>Workspace</Text>
-          <View style={styles.title}>
-            <Text numberOfLines={1} style={[type.title, styles.shrink, { color: t.ink }]}>
-              {root ? baseName(root) : 'No folder'}
-            </Text>
-            <Feather color={t.muted} name="chevron-down" size={18} />
-          </View>
-        </Pressable>
-        <Pressable
-          accessibilityHint="Opens the command line of the host"
-          accessibilityRole="button"
-          disabled={linkState !== 'open'}
-          hitSlop={4}
-          onPress={() => router.push('/terminal')}
-          style={({ pressed }) => [styles.terminal, { backgroundColor: t.inverse }, (pressed || linkState !== 'open') && styles.dim]}
-        >
-          <Feather color={t.onInverse} name="terminal" size={14} />
-          <Text style={[type.small, { color: t.onInverse, fontWeight: '700' }]}>Terminal</Text>
-        </Pressable>
-      </View>
+    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.fill, { backgroundColor: t.bg }]}>
+      <ScreenHeader
+        title="Workspace"
+        trailing={<GlassButton disabled={linkState !== 'open'} icon="terminal" label="Open the terminal" onPress={openTerminal} />}
+      />
+      <GlassPill
+        label={root ? `Folder: ${baseName(root)}. Opens the list of folders` : 'Open a folder'}
+        onPress={linkState === 'open' ? () => setChoosing(true) : undefined}
+        style={styles.folder}
+      >
+        <Feather color={t.muted} name="folder" size={17} />
+        <Text numberOfLines={1} style={[styles.folderName, { color: root ? t.ink : t.muted }]}>
+          {root ? baseName(root) : 'No folder'}
+        </Text>
+        <Feather color={t.muted} name="chevron-down" size={17} />
+      </GlassPill>
 
       {root ? (
         <>
@@ -128,7 +117,7 @@ export default function Workspace() {
       )}
       {shells.length ? (
         // A shell runs on the host: one tap goes back to it, and End stops every one, after a question.
-        <View style={[styles.runningBar, { backgroundColor: dark.bg, borderColor: dark.line }]}>
+        <View style={[styles.runningBar, { bottom: foot, backgroundColor: dark.bg, borderColor: dark.line }]}>
           <View style={[styles.runningDot, { backgroundColor: endingAll ? dark.red : dark.accentFill }]} />
           {endingAll ? (
             <>
@@ -144,7 +133,7 @@ export default function Workspace() {
             </>
           ) : (
             <>
-              <Pressable accessibilityHint="Opens the terminal" accessibilityRole="button" onPress={() => router.push('/terminal')} style={styles.fill}>
+              <Pressable accessibilityHint="Opens the terminal" accessibilityRole="button" onPress={openTerminal} style={styles.fill}>
                 <Text numberOfLines={1} style={[styles.runningText, { color: dark.ink }]}>
                   {shells.length === 1 ? '1 shell runs on the host' : `${shells.length} shells run on the host`}
                 </Text>
@@ -152,7 +141,7 @@ export default function Workspace() {
               <Pressable accessibilityLabel={shells.length === 1 ? 'End the shell' : 'End the shells'} accessibilityRole="button" hitSlop={8} onPress={() => setEndingAll(true)}>
                 <Text style={[type.small, { color: dark.muted, fontWeight: '700' }]}>End</Text>
               </Pressable>
-              <Pressable accessibilityLabel="Open the terminal" accessibilityRole="button" hitSlop={8} onPress={() => router.push('/terminal')}>
+              <Pressable accessibilityLabel="Open the terminal" accessibilityRole="button" hitSlop={8} onPress={openTerminal}>
                 <Text style={[type.small, { color: dark.accentFill, fontWeight: '700' }]}>Open</Text>
               </Pressable>
             </>
@@ -164,19 +153,16 @@ export default function Workspace() {
   )
 }
 
+const openTerminal = () => router.push('/terminal')
+
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  shrink: { flexShrink: 1 },
-  header: { flexDirection: 'row', alignItems: 'flex-end', gap: space.md, paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.md },
-  title: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  dim: { opacity: 0.5 },
-  // On the line of the title, as the button of the Chats header. The slop keeps the touch area at 44.
-  terminal: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, marginBottom: 2, paddingHorizontal: space.md + 2, borderRadius: 18 },
+  folder: { marginHorizontal: space.lg, marginBottom: space.md },
+  folderName: { flex: 1, fontSize: 16, fontWeight: '600' },
   runningBar: {
     position: 'absolute',
     left: space.md,
     right: space.md,
-    bottom: TAB_BAR_CLEARANCE - space.md,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
