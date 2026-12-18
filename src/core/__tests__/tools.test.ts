@@ -1,4 +1,4 @@
-import { progressWords, diffLines, finalAnswerKeys, hasToolDetail, storedToolOutput, toolDetail, toolInput, toolFailed, toolOutput } from '../tools'
+import { progressWords, diffLines, finalAnswerKeys, hasToolDetail, storedToolOutput, storedToolResult, toolDetail, toolInput, toolFailed, toolOutput } from '../tools'
 
 describe('toolInput', () => {
   it('shows one text argument as it is', () => {
@@ -149,5 +149,21 @@ describe('toolFailed', () => {
     expect(toolFailed('error: this is only text')).toBe(false)
     expect(toolFailed(null)).toBe(false)
     expect(toolFailed([1])).toBe(false)
+  })
+})
+
+describe('storedToolResult', () => {
+  it('gives the output and the failure from one read of the stored text', () => {
+    expect(storedToolResult('{"output":"FAIL a.test.ts  \\n\\n","exit_code":1,"error":null}')).toEqual({ output: 'FAIL a.test.ts\nexit code 1', failed: true })
+    expect(storedToolResult('{"output":"ok","exit_code":0}')).toEqual({ output: 'ok', failed: false })
+    expect(storedToolResult('plain words')).toEqual({ output: 'plain words', failed: false })
+  })
+
+  it('reads the JSON once', () => {
+    const parse = jest.spyOn(JSON, 'parse')
+
+    storedToolResult('{"output":"ok","exit_code":2}')
+    expect(parse).toHaveBeenCalledTimes(1)
+    parse.mockRestore()
   })
 })

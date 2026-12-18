@@ -12,7 +12,7 @@ import { teachRequest } from './teach'
 import { withoutSteerMarker } from './steer'
 import { type SentAttachment, splitStoredPrompt } from './attachments'
 import type { GatewayEvent } from './gateway/gateway-events'
-import { storedToolOutput, type ToolDetail, toolDetail, toolFailed, toolInput, toolPicture } from './tools'
+import { storedToolOutput, storedToolResult, type ToolDetail, toolDetail, toolFailed, toolInput, toolPicture } from './tools'
 import type { TranscriptMessage } from './gateway/gateway-contract.generated'
 import { type LimitCard, limitOf } from './limits'
 
@@ -75,6 +75,9 @@ export function transcriptFromHistory(
       transcript = push(transcript, key => ({ kind: 'assistant', key, text, streaming: false }))
     } else if (message.role === 'tool' && message.name) {
       const name = message.name
+      const stored = storedToolResult(text)
+      // The text is most often the stored content itself: then one read gives both.
+      const failed = message.content === undefined || message.content === null || message.content === text ? stored.failed : toolFailed(message.content)
 
       transcript = push(transcript, key => ({
         kind: 'tool',
@@ -83,8 +86,8 @@ export function transcriptFromHistory(
         name,
         detail: message.context ?? '',
         state: 'done',
-        ...(toolFailed(message.content ?? text) ? { failed: true as const } : {}),
-        ...toolDetail({ input: toolInput(message.args), output: storedToolOutput(text), picture: typeof message.picture === 'string' ? message.picture : undefined })
+        ...(failed ? { failed: true as const } : {}),
+        ...toolDetail({ input: toolInput(message.args), output: stored.output, picture: typeof message.picture === 'string' ? message.picture : undefined })
       }))
     }
   }
