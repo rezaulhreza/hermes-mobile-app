@@ -866,8 +866,13 @@ export function interruptCall(): void {
   }
 }
 
-/** The live words of a dictation, while the user talks. */
-export const $dictationWords = atom('')
+/**
+ * The words of a dictation while the user talks: `said` is final (the parts before the last
+ * pause), `partial` is the live guess for the part the user says now and can still change.
+ */
+export const $dictationHeard = atom({ said: '', partial: '' })
+/** The loudness of the dictation microphone, 0 to 1, about twelve times a second. */
+export const $dictationLevel = atom(0)
 
 let endDictation: ((words: string) => void) | null = null
 /** End the listen that runs and give its words: the user is done talking. Null when no listen runs. */
@@ -877,7 +882,7 @@ let finishDictation: (() => void) | null = null
  * Listen and give the words back, for the message field. The user talks for
  * as long as they want: a pause does not end the listen, it ends one part,
  * and the parts add up. The listen ends when the user says so, with a second
- * call or with `finishDictation`. The words show in `$dictationWords` while
+ * call or with `finishDictation`. The words show in `$dictationHeard` while
  * the user talks, on a host with live speech-to-text, and after each part on
  * every host.
  */
@@ -911,7 +916,7 @@ export async function dictate(): Promise<string> {
   }
 
   $dictation.set('starting')
-  $dictationWords.set('')
+  $dictationHeard.set({ said: '', partial: '' })
   $dictationNotice.set(null)
   dictating = true
   const mine = ++dictationRun
@@ -980,6 +985,8 @@ export async function dictate(): Promise<string> {
         const fed = injected.shift()
         const pcm = fed ?? pcmBytes(frame.data)
         const level = fed ? frameLevel(fed) : frame.level
+
+        $dictationLevel.set(level)
 
         const engine = ears as RelayEngine | null
 
@@ -1059,7 +1066,7 @@ export async function dictate(): Promise<string> {
       waitForSpeech()
 
       const localEars = new RelayEngine(api, host?.liveStt ?? false, {
-        partial: text => $dictationWords.set(words(text)),
+        partial: text => $dictationHeard.set({ said: words(), partial: text.trim() }),
         hearing: () => {
           inTurn = true
           clearTimeout(idle ?? undefined)
@@ -1074,7 +1081,7 @@ export async function dictate(): Promise<string> {
             said.push(text.trim())
           }
 
-          $dictationWords.set(words())
+          $dictationHeard.set({ said: words(), partial: '' })
 
           if (finishing) {
             return done()
@@ -1150,7 +1157,8 @@ export async function dictate(): Promise<string> {
     // The audio of this dictation ends here. A newer dictation cannot start before this block ends.
     audio.stop()
 
-    $dictationWords.set('')
+    $dictationHeard.set({ said: '', partial: '' })
+    $dictationLevel.set(0)
     $dictation.set('off')
   }
 }

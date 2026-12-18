@@ -26,7 +26,7 @@ import { Answer } from '@/components/answer'
 import { ReadAloud } from '@/components/read-aloud'
 import { SelectText } from '@/components/select-text'
 import { ArrivalRow } from '@/components/arrival'
-import { DictationButton, DictationNotice, SendSpokenButton, useDictation } from '@/components/dictation'
+import { DictationButton, DictationControls, DictationNotice, DictationText, useDictation } from '@/components/dictation'
 import { TeachSheet } from '@/components/teach-sheet'
 import { AttachmentViewer, type ViewerTarget } from '@/components/attachment-viewer'
 import { SentAttachments, StagedAttachment } from '@/components/attachments'
@@ -433,6 +433,34 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
     [sessionId]
   )
 
+  // A dictation runs in this field. Live voice has the microphone otherwise.
+  const dictating = dictation.running && !call
+  const plusButton = (
+    <IconButton
+      disabled={!sessionId || linkState !== 'open'}
+      icon={adding ? 'x' : 'plus'}
+      label={adding ? 'Close the attachment list' : 'Add a photo or a file'}
+      onPress={() => setAdding(value => !value)}
+      soft
+    />
+  )
+  const messageField = (
+    <TextInput
+      accessibilityLabel="Message"
+      autoCapitalize={draft.startsWith('/') || draft.startsWith('@') ? 'none' : 'sentences'}
+      // While a dictation runs the field shows its words as they come: the user edits them after the stop.
+      editable={!dictation.running}
+      multiline
+      onChangeText={setDraft}
+      placeholder={`Message ${headBot?.title ?? 'Hermes'}`}
+      placeholderTextColor={t.muted}
+      // An empty field is one line high. iOS keeps the height of the text that was sent until the next key.
+      style={[styles.input, type.body, { color: t.ink }, !draft && styles.inputEmpty]}
+    >
+      {dictation.parts ? <DictationText parts={dictation.parts} /> : <MentionText parts={chatMentionParts(draft, bots ?? [], self, plugins)} typed />}
+    </TextInput>
+  )
+
   // During a turn a plain message can wait for the turn (send) or join it (steer).
   const canSteer = running && canSend && !staged.length && !draft.trimStart().startsWith('/')
 
@@ -656,28 +684,19 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
             </ScrollView>
           ) : null}
           <DictationNotice />
+          {dictating ? (
+            // A dictation: the words take the whole first row; the second has the waveform, Stop and Send.
+            <>
+              <View style={styles.composerRow}>{messageField}</View>
+              <View style={styles.composerRow}>
+                {plusButton}
+                <DictationControls onSend={() => dictation.speak(true)} onStop={() => dictation.speak()} state={dictation.state} />
+              </View>
+            </>
+          ) : (
           <View style={styles.composerRow}>
-            <IconButton
-              disabled={!sessionId || linkState !== 'open'}
-              icon={adding ? 'x' : 'plus'}
-              label={adding ? 'Close the attachment list' : 'Add a photo or a file'}
-              onPress={() => setAdding(value => !value)}
-              soft
-            />
-            <TextInput
-              accessibilityLabel="Message"
-              autoCapitalize={draft.startsWith('/') || draft.startsWith('@') ? 'none' : 'sentences'}
-              // While a dictation runs the field shows its words as they come: the user edits them after the stop.
-              editable={!dictation.running}
-              multiline
-              onChangeText={setDraft}
-              placeholder={dictation.placeholder ?? `Message ${headBot?.title ?? 'Hermes'}`}
-              placeholderTextColor={t.muted}
-              // An empty field is one line high. iOS keeps the height of the text that was sent until the next key.
-              style={[styles.input, type.body, { color: t.ink }, !draft && styles.inputEmpty]}
-            >
-              <MentionText parts={chatMentionParts(draft, bots ?? [], self, plugins)} typed />
-            </TextInput>
+            {plusButton}
+            {messageField}
             {canSteer ? (
               <Pressable
                 accessibilityHint="The agent reads the message after its current step, in this turn"
@@ -697,13 +716,11 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
                 // Live voice has the microphone: the same button turns it off and on.
                 <IconButton icon={callMuted ? 'mic-off' : 'mic'} label={callMuted ? 'Turn the microphone on' : 'Mute'} onPress={() => setCallMuted(!callMuted)} />
               ) : (
-                <DictationButton onPress={() => dictation.speak()} state={dictation.state} />
+                <DictationButton onPress={() => dictation.speak()} />
               )
             ) : null}
             {running && !hasContent ? (
               <IconButton icon="square" label="Stop" onPress={() => sessionId && void stopTurn(sessionId)} />
-            ) : !call && dictation.running ? (
-              <SendSpokenButton onPress={() => dictation.speak(true)} />
             ) : !hasContent && sessionId && linkState === 'open' ? (
               call ? null : <IconButton icon="waveform" label="Start Live voice" onPress={() => startCall(sessionId).catch(say)} />
             ) : (
@@ -716,6 +733,7 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
               />
             )}
           </View>
+          )}
         </View>
       </KeyboardAvoidingView>
 

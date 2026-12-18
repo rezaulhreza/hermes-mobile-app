@@ -1,10 +1,10 @@
 import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
-import { useEffect, useRef } from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native'
+import { useEffect, useRef, useState } from 'react'
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
 
-import { dictationFaultLine, withDictation } from '@/core/dictation'
-import { $dictation, $dictationNotice, $dictationWords, cancelDictation, dictate, prepareDictation } from '@/store/voice'
+import { barHeight, dictationFaultLine, dictationParts, heardWords, pushLevel, withDictation } from '@/core/dictation'
+import { $dictation, $dictationHeard, $dictationLevel, $dictationNotice, cancelDictation, dictate, prepareDictation } from '@/store/voice'
 import { radius, space, TOUCH, type } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 
@@ -23,11 +23,13 @@ type DictationState = ReturnType<typeof $dictation.get>
  */
 export function useDictation({ draft, setDraft, onSend }: { draft: string; setDraft: (text: string) => void; onSend: (text: string) => void }) {
   const state = useStore($dictation)
-  const words = useStore($dictationWords)
+  const heard = useStore($dictationHeard)
   // The user ended the dictation with the send button: the field goes when the final words are in.
   const sendSpoken = useRef(false)
   // The field as it was at the tap: the words go after it.
   const typed = useRef('')
+  // The same, for the screen: the field shows it in ink and the live words after it in grey.
+  const [typedShown, setTypedShown] = useState('')
   const latest = useRef(draft)
   const running = state !== 'off'
 
@@ -41,10 +43,12 @@ export function useDictation({ draft, setDraft, onSend }: { draft: string; setDr
 
   // The live words, in the field while the user talks. The end of a dictation writes the final words.
   useEffect(() => {
+    const words = heardWords(heard)
+
     if (running && words) {
       setDraft(withDictation(typed.current, words))
     }
-  }, [running, words, setDraft])
+  }, [running, heard, setDraft])
 
   // Each dictation started here has a number. A result for an older number is not used.
   const run = useRef(0)
@@ -69,6 +73,7 @@ export function useDictation({ draft, setDraft, onSend }: { draft: string; setDr
   const speak = (andSend = false) => {
     if ($dictation.get() === 'off') {
       typed.current = latest.current
+      setTypedShown(latest.current)
       sendSpoken.current = false
       const mine = ++run.current
 
@@ -96,7 +101,7 @@ export function useDictation({ draft, setDraft, onSend }: { draft: string; setDr
       setTimeout(() => {
         if (run.current === mine && sendSpoken.current) {
           run.current += 1
-          finish(withDictation(typed.current, $dictationWords.get()))
+          finish(withDictation(typed.current, heardWords($dictationHeard.get())))
           cancelDictation()
         }
       }, SEND_WAIT_MS)
@@ -111,47 +116,89 @@ export function useDictation({ draft, setDraft, onSend }: { draft: string; setDr
     speak,
     /** A dictation runs: the field shows its words and is not typed in. */
     running,
-    /** The text of an empty field while the user is heard. */
-    placeholder: running ? (state === 'starting' ? 'Opening the microphone…' : 'Listening…') : null
+    /** The field while a dictation runs: the fixed text, then the words that can still change. Null: no dictation. */
+    parts: running ? dictationParts(typedShown, heard) : null
   }
 }
 
-const BUTTON: Record<DictationState, { label: string }> = {
-  off: { label: 'Dictate a message' },
-  starting: { label: 'Cancel dictation' },
-  listening: { label: 'Stop dictation' },
-  hearing: { label: 'Stop dictation' },
-  transcribing: { label: 'Stop dictation' }
+/** The microphone of a message field. While a dictation runs, the second row of the field has its controls. */
+export function DictationButton({ onPress }: { onPress: () => void }) {
+  return <IconButton icon="mic" label="Dictate a message" onPress={() => onPress()} />
 }
 
 /**
- * The microphone of a message field. While a dictation runs it is the button that stops it. A
- * microphone that is still opening shows that on the button itself.
+ * The text of a message field while a dictation runs, as the children of its TextInput: what is
+ * typed and final in ink, the words that can still change in grey italic.
  */
-export function DictationButton({ state, onPress }: { state: DictationState; onPress: () => void }) {
+export function DictationText({ parts }: { parts: { fixed: string; live: string } }) {
   const t = useTheme()
 
-  if (state === 'off') {
-    return <IconButton icon="mic" label={BUTTON.off.label} onPress={() => onPress()} />
-  }
-
   return (
-    <Pressable
-      accessibilityLabel={BUTTON[state].label}
-      accessibilityRole="button"
-      hitSlop={(TOUCH - SIZE) / 2 + 2}
-      onPress={() => onPress()}
-      style={({ pressed }) => [styles.button, { backgroundColor: t.greenBg }, pressed && styles.dim]}
-    >
-      {state === 'starting' ? <ActivityIndicator color={t.green} size="small" /> : <Feather color={t.green} name="square" size={15} />}
-    </Pressable>
+    <>
+      <Text style={{ color: t.ink }}>{parts.fixed}</Text>
+      {parts.live ? <Text style={[styles.live, { color: t.muted }]}>{parts.live}</Text> : null}
+    </>
   )
 }
 
-/** Send while the microphone listens: the dictation stops, and the field goes with its final words. */
-export function SendSpokenButton({ onPress }: { onPress: () => void }) {
-  return <IconButton filled icon="arrow-up" label="Send" onPress={() => onPress()} />
+/**
+ * The second row of a message field while a dictation runs: a waveform of the microphone, then
+ * Stop (the words stay in the field to edit) and Send (the field goes with the last words).
+ */
+export function DictationControls({ state, onStop, onSend }: { state: DictationState; onStop: () => void; onSend: () => void }) {
+  const t = useTheme()
+
+  return (
+    <View style={styles.controls}>
+      <DictationWave />
+      <Pressable
+        accessibilityLabel={state === 'starting' ? 'Cancel dictation' : 'Stop dictation'}
+        accessibilityRole="button"
+        hitSlop={(TOUCH - SIZE) / 2}
+        onPress={() => onStop()}
+        style={({ pressed }) => [styles.square, { backgroundColor: t.soft }, pressed && styles.dim]}
+      >
+        {state === 'starting' ? <ActivityIndicator color={t.ink} size="small" /> : <Feather color={t.ink} name="square" size={14} />}
+      </Pressable>
+      <Pressable
+        accessibilityLabel="Send"
+        accessibilityRole="button"
+        hitSlop={(TOUCH - SIZE) / 2}
+        onPress={() => onSend()}
+        style={({ pressed }) => [styles.square, { backgroundColor: t.accentFill }, pressed && styles.dim]}
+      >
+        <Feather color={t.onAccent} name="arrow-up" size={18} />
+      </Pressable>
+    </View>
+  )
 }
+
+/** How many level samples the waveform shows: about three seconds of the microphone. */
+const BARS = 36
+
+/** The loudness of the microphone over the last seconds: a dot while it is quiet, a bar for a voice. */
+function DictationWave() {
+  const t = useTheme()
+  const [levels, setLevels] = useState<number[]>(() => Array.from({ length: BARS }, () => 0))
+
+  useEffect(() => $dictationLevel.listen(level => setLevels(known => pushLevel(known, level, BARS))), [])
+
+  return (
+    <View accessibilityLabel="Listening" accessible style={styles.wave}>
+      {levels.map((level, index) => {
+        const height = barHeight(level)
+
+        return (
+          <View key={index} style={styles.slot}>
+            <View style={[height ? { height: Math.round(WAVE_HEIGHT * height), borderRadius: 2 } : styles.dot, styles.bar, { backgroundColor: height ? t.ink : t.muted }]} />
+          </View>
+        )
+      })}
+    </View>
+  )
+}
+
+const WAVE_HEIGHT = 26
 
 /** Why the last dictation stopped, in one line next to the microphone. It goes after a short time, or with a tap. */
 export function DictationNotice() {
@@ -185,7 +232,13 @@ const NOTICE_MS = 10_000
 const SIZE = 36
 
 const styles = StyleSheet.create({
-  button: { width: SIZE, height: SIZE, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  live: { fontStyle: 'italic' },
+  controls: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  wave: { flex: 1, height: SIZE, flexDirection: 'row', alignItems: 'center' },
+  slot: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  bar: { width: 3 },
+  dot: { height: 3, borderRadius: 1.5 },
+  square: { width: SIZE, height: SIZE, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   dim: { opacity: 0.55 },
   notice: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: space.xs, paddingHorizontal: space.md, paddingTop: space.xs },
   noticeText: { flexShrink: 1 }

@@ -1,4 +1,4 @@
-import { dictationFaultLine, withDictation } from '../dictation'
+import { barHeight, dictationFaultLine, dictationParts, heardWords, pushLevel, withDictation } from '../dictation'
 
 describe('withDictation', () => {
   it('is the words alone in an empty field', () => {
@@ -51,5 +51,42 @@ describe('dictationFaultLine', () => {
 
   it('has a line for a fault with no words', () => {
     expect(dictationFaultLine('')).toBe('Dictation stopped.')
+  })
+})
+
+describe('dictationParts', () => {
+  it('puts the typed text and the final words in the fixed part, the live words after them', () => {
+    expect(dictationParts('Note:', { said: 'send the', partial: 'report now' })).toEqual({ fixed: 'Note: send the', live: ' report now' })
+  })
+
+  it('makes the whole field, the same text the field holds', () => {
+    const heard = { said: 'first part', partial: 'second' }
+    const parts = dictationParts('Typed', heard)
+
+    expect(parts.fixed + parts.live).toBe(withDictation('Typed', heardWords(heard)))
+  })
+
+  it('has live words alone when nothing is final yet', () => {
+    expect(dictationParts('', { said: '', partial: 'hello' })).toEqual({ fixed: '', live: 'hello' })
+    expect(dictationParts('Hi', { said: '', partial: 'there' })).toEqual({ fixed: 'Hi', live: ' there' })
+  })
+
+  it('has no live part after a pause', () => {
+    expect(dictationParts('', { said: 'all final', partial: '' })).toEqual({ fixed: 'all final', live: '' })
+  })
+})
+
+describe('the waveform', () => {
+  it('keeps the newest levels, newest last', () => {
+    expect(pushLevel([0.1, 0.2, 0.3], 0.4, 3)).toEqual([0.2, 0.3, 0.4])
+    expect(pushLevel([], 0.5, 3)).toEqual([0.5])
+  })
+
+  it('shows a dot for a quiet microphone and a bar for a voice', () => {
+    expect(barHeight(0)).toBe(0)
+    expect(barHeight(0.01)).toBe(0)
+    expect(barHeight(0.05)).toBeGreaterThanOrEqual(0.15)
+    expect(barHeight(0.2)).toBeGreaterThan(barHeight(0.05))
+    expect(barHeight(1)).toBe(1)
   })
 })

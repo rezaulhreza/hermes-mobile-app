@@ -38,3 +38,39 @@ export function dictationFaultLine(reason: string): string {
 
   return `Dictation stopped: ${cut}`
 }
+
+/** The words heard so far: the final parts, then the live part, as one line. */
+export function heardWords(heard: { said: string; partial: string }): string {
+  return [heard.said.trim(), heard.partial.trim()].filter(Boolean).join(' ')
+}
+
+/**
+ * The field of a dictation in two parts: `fixed` (what was typed and the final words) and
+ * `live` (the words that can still change). `fixed + live` is the whole field.
+ */
+export function dictationParts(typed: string, heard: { said: string; partial: string }): { fixed: string; live: string } {
+  const whole = withDictation(typed, heardWords(heard))
+  const fixed = withDictation(typed, heard.said)
+
+  return whole.startsWith(fixed) ? { fixed, live: whole.slice(fixed.length) } : { fixed: whole, live: '' }
+}
+
+/** Below this the microphone is quiet: the waveform shows a dot, not a bar. */
+const QUIET_LEVEL = 0.03
+/** A voice near the phone is about this loud; louder is a full bar. */
+const LOUD_LEVEL = 0.35
+
+/** The newest level at the end, the oldest dropped: the waveform moves from right to left. */
+export function pushLevel(levels: readonly number[], level: number, size: number): number[] {
+  return [...levels, Math.max(0, level)].slice(-size)
+}
+
+/** The height of one waveform bar, 0 to 1. 0: quiet, draw a dot. */
+export function barHeight(level: number): number {
+  if (level < QUIET_LEVEL) {
+    return 0
+  }
+
+  // A square root lifts a soft voice, so a quiet speaker still sees the bars move.
+  return Math.min(1, Math.max(0.15, Math.sqrt((level - QUIET_LEVEL) / (LOUD_LEVEL - QUIET_LEVEL))))
+}
