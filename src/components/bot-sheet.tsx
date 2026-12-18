@@ -26,8 +26,8 @@ import { Button, Field, IconButton } from './ui'
 
 const say = (error: unknown) => Alert.alert('That did not work', faultWords(error))
 
-/** `mood` makes a drawn avatar move: see `BotFace`. A photo stays still. */
-export function BotAvatar({ bot, size, t, mood }: { bot: Bot; size: number; t: Palette; mood?: FaceMood }) {
+/** `mood` makes a drawn avatar move: see `BotFace`. A photo stays still. `still`: no mood means a still face, not an idle one. */
+export function BotAvatar({ bot, size, t, mood, still }: { bot: Bot; size: number; t: Palette; mood?: FaceMood; still?: boolean }) {
   // A still copy of a drawn face (160 by 160) is not a photo: the drawn face moves, the copy does not.
   const picture = botPicture(bot, useStore($botAvatars)[bot.name])
   const shape = { width: size, height: size, borderRadius: size / 2 }
@@ -36,7 +36,7 @@ export function BotAvatar({ bot, size, t, mood }: { bot: Bot; size: number; t: P
     <Image accessibilityIgnoresInvertColors source={{ uri: picture }} style={shape} />
   ) : bot.look ? (
     // No photo: the drawn avatar of the bot, the same one the desktop app draws.
-    <BotFace look={bot.look} mood={mood ?? 'idle'} size={size} />
+    <BotFace look={bot.look} mood={still ? mood : (mood ?? 'idle')} size={size} />
   ) : (
     <View style={[shape, styles.initials, { backgroundColor: bot.isDefault ? t.accentBg : t.soft }]}>
       {/* In a small circle the letters are small too. */}

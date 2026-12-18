@@ -260,6 +260,50 @@ const helpers = {
     return `lists: ${lists.length}`
   },
 
+  /**
+   * Scroll the list of the top screen down `step` points a frame for `ms`, and
+   * count the frames of the JavaScript thread that took too long: a measure
+   * of how the list keeps up while new rows come on screen.
+   */
+  jank: (ms = 4000, step = 24) =>
+    new Promise(resolve => {
+      const list = fibers()
+        .flatMap(fiber => {
+          const node = fiber.stateNode as { scrollToOffset?: (to: { offset: number; animated: boolean }) => void } | null | undefined
+
+          return typeof node?.scrollToOffset === 'function' ? [node] : []
+        })
+        .at(-1)
+      const gaps: number[] = []
+      const start = performance.now()
+      let last = start
+      let offset = 0
+      const frame = (at: number) => {
+        gaps.push(at - last)
+        last = at
+        offset += step
+        list?.scrollToOffset?.({ offset, animated: false })
+
+        if (at - start < ms) {
+          requestAnimationFrame(frame)
+        } else {
+          const sorted = [...gaps].sort((a, b) => a - b)
+
+          resolve({
+            frames: gaps.length,
+            fps: Math.round((gaps.length * 1000) / (at - start)),
+            over25ms: gaps.filter(gap => gap > 25).length,
+            over50ms: gaps.filter(gap => gap > 50).length,
+            p95ms: Math.round(sorted[Math.floor(sorted.length * 0.95)] ?? 0),
+            worstMs: Math.round(sorted.at(-1) ?? 0),
+            offset
+          })
+        }
+      }
+
+      requestAnimationFrame(frame)
+    }),
+
   /** Every string on screen, in order. Screens under the current one are included. */
   texts: () => fibers().filter(f => f.tag === HOST_TEXT).map(f => String(f.memoizedProps)),
 

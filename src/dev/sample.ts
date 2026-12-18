@@ -66,7 +66,8 @@ function schedule(id: string, name: string, profile: string, when: string, more:
   }
 }
 
-export async function loadSample(): Promise<string> {
+/** `big`: 100 agents with 20 chats each, to measure the Agents list. */
+export async function loadSample(size?: 'big'): Promise<string> {
   $workspaces.set({
     activeId: 'sample',
     workspaces: [{ id: 'sample', kind: 'other', label: 'Sample host', baseUrl: 'https://h.example', username: 'me', password: '', headers: {} }]
@@ -106,8 +107,27 @@ export async function loadSample(): Promise<string> {
     row('db', 'Postgres or SQLite', 'researcher', 60 * 22, 'Postgres, for the reasons below.'),
     ...Array.from({ length: 4 }, (_, index) => row(`r${index}`, `Reading list ${index + 1}`, 'researcher', 60 * 48 + index * 60, 'Five papers, summed up.')),
     row('launch', 'Launch post', 'writer', 60 * 24 * 3, 'Draft two is shorter, as you asked.'),
-    row('news', 'December newsletter', 'writer', 60 * 24 * 4, 'Ready for review.')
+    row('news', 'December newsletter', 'writer', 60 * 24 * 4, 'Ready for review.'),
+    row('taxq', 'Tax return questions', null, 60 * 24 * 280, 'I found two receipts that do not match.', { unread: true })
   ])
+
+  if (size === 'big') {
+    const looks = ['squircle', 'hexagon', 'cloud', 'drop'] as const
+    const many = Array.from({ length: 96 }, (_, index) =>
+      bot(`agent${index}`, `Agent ${index + 1}`, { look: { shape: looks[index % 4], color: `hsl(${(index * 37) % 360} 60% 58%)` }, lastActive: ago(30 + index * 45) })
+    )
+
+    $bots.set([...($bots.get() ?? []), ...many])
+    $sessions.set([
+      ...$sessions.get(),
+      ...many.flatMap((agent, a) =>
+        Array.from({ length: 20 }, (_, c) =>
+          row(`${agent.name}-${c}`, `${agent.title}: task ${c + 1}`, agent.name, 30 + a * 45 + c * 300, `Step ${c + 1} done. Next: check the results.`, { unread: (a + c) % 9 === 0 })
+        )
+      )
+    ])
+  }
+
   $liveSessions.set({ brief: 'working', deploy: 'waiting', ev: 'working' })
   $sessionWork.set({ lisbon: { subagents: 0, background: 1 } })
   $rooms.set([])

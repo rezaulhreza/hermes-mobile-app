@@ -268,6 +268,17 @@ export async function markSessionRead(id: string, profile?: string): Promise<voi
   }
 }
 
+/** Undo of a read: the chat counts as unread again, on the phone and on the host. Never throws. */
+export async function markSessionUnread(id: string, profile?: string): Promise<void> {
+  $sessions.set(withSessionChange($sessions.get(), id, { unread: true }))
+
+  try {
+    await patchSession(id, profile, { unread: true })
+  } catch {
+    // The next list from the host says what it knows.
+  }
+}
+
 let refreshSeq = 0
 
 export async function refreshSessions(): Promise<void> {
