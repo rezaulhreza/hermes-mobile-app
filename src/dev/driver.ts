@@ -29,7 +29,7 @@ import { $wake, setWake } from '@/store/wake'
 import { $work } from '@/store/work'
 import { $pane, $wideOverride } from '@/store/pane'
 
-import { loadSample, loadToolChat } from './sample'
+import { loadSample, loadToolChat, olderPage } from './sample'
 import { streamTurn, watchFrames } from './stream-sim'
 
 // Two Simulators on one machine both dial 8099, and the first app to dial wins. A build made with
@@ -151,6 +151,47 @@ const helpers = {
   toolChat: loadToolChat,
   /** Play a streamed turn with tool calls into an open chat, and count the slow frames: see `stream-sim.ts`. */
   streamTurn,
+  /**
+   * Scroll the chat to its top, load an older page there (see `olderPage`) and
+   * follow the scroll position on every frame: the content the user reads must
+   * not move. An inverted list counts its offset from the newest row, so the
+   * position must never go down while the page comes.
+   */
+  topLoad: async (ms = 500) => {
+    const list = fibers()
+      .flatMap(fiber => {
+        const node = fiber.stateNode as { scrollToOffset?: (to: { offset: number; animated: boolean }) => void; _scrollMetrics?: { offset: number; contentLength: number; visibleLength: number } } | null | undefined
+
+        return typeof node?.scrollToOffset === 'function' ? [node] : []
+      })
+      .at(-1)
+
+    if (!list?._scrollMetrics) {
+      return 'no list'
+    }
+
+    const metrics = list._scrollMetrics
+
+    list.scrollToOffset?.({ offset: 1e7, animated: false })
+    await new Promise(resolve => setTimeout(resolve, 600))
+    const start = metrics.offset
+    const offsets: number[] = []
+    let watching = true
+    const frame = () => {
+      offsets.push(metrics.offset)
+
+      if (watching) {
+        requestAnimationFrame(frame)
+      }
+    }
+
+    requestAnimationFrame(frame)
+    await olderPage('sample-tools', ms)
+    await new Promise(resolve => setTimeout(resolve, 1200))
+    watching = false
+
+    return { start: Math.round(start), lowest: Math.round(Math.min(...offsets)), end: Math.round(metrics.offset), downMoves: offsets.filter((offset, index) => index > 0 && offset < offsets[index - 1] - 0.5).length, content: Math.round(metrics.contentLength) }
+  },
   /** Count the slow frames from now until the returned function is called. */
   watchFrames,
   /** The requests since the last call, then an empty list. */

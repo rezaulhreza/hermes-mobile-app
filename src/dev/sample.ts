@@ -12,7 +12,7 @@ import type { AgentRequest } from '@/core/requests'
 import type { SessionRow } from '@/core/sessions'
 import type { GatewayEvent } from '@/core/gateway/gateway-events'
 import type { TranscriptMessage } from '@/core/gateway/gateway-contract.generated'
-import { reduceTranscript, transcriptFromHistory } from '@/core/transcript'
+import { reduceTranscript, transcriptFromHistory, withOlderHistory } from '@/core/transcript'
 import { $bots, $rooms } from '@/store/bots'
 import { $conversations } from '@/store/chat'
 import { openChat } from '@/store/pane'
@@ -260,4 +260,36 @@ export async function loadToolChat(stream = false, turns = 0, heavy = false): Pr
   apply({ type: 'message.complete', payload: { status: 'complete' } })
 
   return 'tool chat streamed'
+}
+
+/**
+ * A page of older history comes for an open chat as `loadOlderHistory` adds
+ * one from a host: the spinner shows, the page waits `ms`, then the rows go
+ * in above the oldest row. The page ends in tool calls, as a page cut in the
+ * middle of a turn does.
+ */
+export async function olderPage(sessionId = 'sample-tools', ms = 500): Promise<string> {
+  const current = $conversations.get()[sessionId]
+
+  if (!current) {
+    return 'no chat'
+  }
+
+  const history = current.history ?? { offset: 40, oldestId: null, more: true, loading: false }
+
+  $conversations.setKey(sessionId, { ...current, history: { ...history, loading: true } })
+  await new Promise(resolve => setTimeout(resolve, ms))
+
+  const page: TranscriptMessage[] = Array.from({ length: 4 }, (_, turn) => [
+    { role: 'user' as const, text: `Older question ${history.offset + turn}` },
+    { role: 'assistant' as const, text: `## Older answer ${history.offset + turn}\n\n${LONG_ANSWER.slice(0, 900)}` },
+    call(`p${history.offset}.${turn}`, 'terminal', { command: 'npm test' }, { output: 'PASS', exit_code: 0, error: null })
+  ]).flat()
+  const latest = $conversations.get()[sessionId]
+
+  if (latest) {
+    $conversations.setKey(sessionId, { ...latest, transcript: withOlderHistory(latest.transcript, page, history.offset), history: { ...history, offset: history.offset + page.length, loading: false } })
+  }
+
+  return `older page: ${page.length} messages`
 }
