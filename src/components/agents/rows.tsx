@@ -260,8 +260,8 @@ export const CatchUpRow = memo(function CatchUpRow({ line, count, onPress }: { l
       onPress={onPress}
       style={({ pressed }) => [styles.catchUp, { backgroundColor: t.soft }, pressed && styles.pressed]}
     >
-      <View style={[styles.catchUpIcon, { backgroundColor: t.unread }]}>
-        <Feather color={t.onState} name="inbox" size={18} />
+      <View style={styles.catchUpIcon}>
+        <Feather color={t.ink} name="inbox" size={24} />
       </View>
       <View style={styles.fill}>
         <Text style={[styles.name, { color: t.ink }]}>Catch up</Text>
@@ -269,8 +269,10 @@ export const CatchUpRow = memo(function CatchUpRow({ line, count, onPress }: { l
           {line}
         </Text>
       </View>
-      <UnreadBadge count={count} />
-      <Feather color={t.muted} name="chevron-right" size={18} />
+      {/* The primary colour, not the blue of unread: it counts everything that waits, not one chat. */}
+      <View accessibilityElementsHidden style={[styles.catchUpBadge, { backgroundColor: t.accentFill }]}>
+        <Text style={[styles.catchUpCount, { color: t.onAccent }]}>{count > 99 ? '99+' : count}</Text>
+      </View>
     </Pressable>
   )
 })
@@ -294,5 +296,7 @@ const styles = StyleSheet.create({
   allText: { fontWeight: '600' },
   day: { fontSize: 13, fontWeight: '600', paddingHorizontal: SIDE, paddingTop: space.lg, paddingBottom: space.xs },
   catchUp: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginHorizontal: SIDE, marginBottom: space.sm, padding: space.md, borderRadius: 18 },
-  catchUpIcon: { width: AGENT_FACE, height: AGENT_FACE, borderRadius: AGENT_FACE / 2, alignItems: 'center', justifyContent: 'center' }
+  catchUpIcon: { width: AGENT_FACE, height: AGENT_FACE, alignItems: 'center', justifyContent: 'center' },
+  catchUpBadge: { minWidth: 28, height: 28, paddingHorizontal: 8, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  catchUpCount: { fontSize: 15, fontWeight: '700' }
 })
