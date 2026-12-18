@@ -95,6 +95,15 @@ type Item = HomeItem | { kind: 'rooms'; key: string; rooms: Room[]; open: boolea
 
 const say = (error: unknown) => Alert.alert('That did not work', faultWords(error))
 
+/** The host name of an address, for a sentence: "hermes.example.com". */
+function hostName(address: string | undefined): string | undefined {
+  try {
+    return address ? new URL(address).hostname : undefined
+  } catch {
+    return undefined
+  }
+}
+
 export default function Agents() {
   const t = useTheme()
   const insets = useSafeAreaInsets()
@@ -375,7 +384,7 @@ export default function Agents() {
       {linkState !== 'open' ? (
         <View style={[styles.banner, { backgroundColor: t.soft }]}>
           <Text style={[type.label, { color: t.ink }]}>{LINK_LABEL[linkState]}</Text>
-          {linkError && linkState !== 'connecting' ? <Text style={[type.small, { color: t.muted }]}>{linkProblem(linkError)}</Text> : null}
+          {linkError && linkState !== 'connecting' ? <Text style={[type.small, { color: t.muted }]}>{linkProblem(linkError, hostName(workspace?.baseUrl))}</Text> : null}
         </View>
       ) : null}
       {narrowed ? (

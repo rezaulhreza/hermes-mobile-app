@@ -282,7 +282,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * a status code with a page of the proxy, or the words of the network stack.
  * A text the app does not know is passed on only when it is short and plain.
  */
-export function linkProblem(error: string | null): string | null {
+export function linkProblem(error: string | null, host?: string): string | null {
   if (!error) {
     return null
   }
@@ -301,10 +301,18 @@ export function linkProblem(error: string | null): string | null {
     return 'The address answers, but it is not a Hermes backend. Check the address in Settings.'
   }
 
+  // The name of the host is not found (a stopped tunnel, a typing error in the address).
+  if (/hostname could not be found|host not found|name not resolved|ENOTFOUND|unknown host/i.test(error)) {
+    return `Cannot reach ${host || 'the Hermes host'}. The app tries again by itself.`
+  }
+
   if (/network request failed|aborted|timed? ?out|offline|internet|could not connect|socket/i.test(error)) {
     return 'The phone cannot reach the Hermes host. Check the network. The app tries again by itself.'
   }
 
-  // A sentence written for the user (the proxy page text, a sign-in text) is short and has no markup.
-  return error.length <= 160 && !/[<{]/.test(error) ? error : 'The link to Hermes is down. The app tries again by itself.'
+  // A sentence written for the user (the proxy page text, a sign-in text) is short, with no markup and
+  // nothing a program wrote for a programmer: an exception name, a source file.
+  const technical = /[<{]|exception|\w+Error\b|^Error\b|fetch failed|\(at |\.(swift|m|mm|js|ts|tsx|kt|java):\d/i.test(error)
+
+  return error.length <= 160 && !technical ? error : 'The link to Hermes is down. The app tries again by itself.'
 }

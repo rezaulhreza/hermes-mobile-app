@@ -136,6 +136,19 @@ describe('linkProblem', () => {
     expect(linkProblem('Aborted')).toContain('cannot reach')
   })
 
+  it('says in plain words that the host name is not found, with no exception text', () => {
+    const raw = 'fetch failed: UnexpectedException: A server with the specified hostname could not be found. (at ExpoModulesCore/Promise.swift:56)'
+
+    expect(linkProblem(raw, 'hermes.example.com')).toBe('Cannot reach hermes.example.com. The app tries again by itself.')
+    expect(linkProblem(raw)).toBe('Cannot reach the Hermes host. The app tries again by itself.')
+  })
+
+  it('never shows the text of an exception or a source file', () => {
+    for (const raw of ['TypeError: undefined is not a function', 'Something failed (at Foo.swift:12)', 'fetch failed: UnexpectedException: boom', 'Error: x at y.js:3']) {
+      expect(linkProblem(raw)).toBe('The link to Hermes is down. The app tries again by itself.')
+    }
+  })
+
   it('keeps a short sentence, and hides markup and long raw text', () => {
     expect(linkProblem('Sign-in was refused for this user.')).toBe('Sign-in was refused for this user.')
     expect(linkProblem('{"detail":"x"}')).toBe('The link to Hermes is down. The app tries again by itself.')
