@@ -98,7 +98,7 @@ export async function loadCardMessages(row: SessionRow): Promise<void> {
   }
 }
 
-/** Send a reply from a card: the chat opens on the host, takes the message, and is read. */
+/** Send a reply from a card: the chat opens on the host and takes the message. The screen then reads the card. */
 export async function replyToCard(row: SessionRow, text: string): Promise<void> {
   const profile = rowProfile(row)
   const sessionId = await resumeConversation(row.id, row.title ?? '', profile)
@@ -109,6 +109,4 @@ export async function replyToCard(row: SessionRow, text: string): Promise<void> 
     // The phone does not show this chat: it forgets the live copy, as a closed chat screen does.
     closeConversation(sessionId)
   }
-
-  void markSessionRead(row.id, profile)
 }

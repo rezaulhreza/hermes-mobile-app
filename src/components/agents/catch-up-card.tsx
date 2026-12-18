@@ -111,7 +111,7 @@ export const CatchUpCard = memo(
         <Animated.View
           entering={under ? undefined : FadeIn.duration(160)}
           pointerEvents={under ? 'none' : 'auto'}
-          style={[styles.card, { backgroundColor: t.paper, borderColor: t.line }, under && styles.under, cardStyle]}
+          style={[styles.card, { backgroundColor: t.paper, borderColor: t.line }, under ? styles.under : cardStyle]}
         >
           <View style={styles.head}>
             <AgentFace agentKey={agentKey} bot={bot} mood="idle" size={36} t={t} />
