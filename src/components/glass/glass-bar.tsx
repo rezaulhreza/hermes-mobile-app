@@ -7,7 +7,8 @@
  *     <GlassBarItem icon="clock" label="Routines" onPress={...} />
  *   </GlassBar>
  *
- * `GlassBarItem` is an icon-only button, 64 by 44 points. A selected item has
+ * `GlassBarItem` is an icon-only button, 64 by 44 points (`children` in
+ * place of `icon` for another glyph). A selected item has
  * a soft fill behind it and full ink; the others are muted. `onLongPress`
  * is there for an item that has its own menu.
  */
@@ -29,7 +30,8 @@ export const GlassBar = memo(function GlassBar({ children, style }: { children: 
 })
 
 export interface GlassBarItemProps {
-  icon: IconName
+  icon?: IconName
+  children?: ReactNode
   label: string
   selected?: boolean
   onPress: () => void
@@ -38,7 +40,7 @@ export interface GlassBarItemProps {
   badge?: string
 }
 
-export const GlassBarItem = memo(function GlassBarItem({ icon, label, selected, onPress, onLongPress, badge }: GlassBarItemProps) {
+export const GlassBarItem = memo(function GlassBarItem({ icon, children, label, selected, onPress, onLongPress, badge }: GlassBarItemProps) {
   const t = useTheme()
 
   return (
@@ -50,7 +52,7 @@ export const GlassBarItem = memo(function GlassBarItem({ icon, label, selected, 
       onPress={onPress}
       style={({ pressed }) => [styles.item, selected && { backgroundColor: fade(t.ink, 0.14) }, pressed && styles.pressed]}
     >
-      <Feather color={selected ? t.accent : t.muted} name={icon} size={21} />
+      {children ?? (icon ? <Feather color={selected ? t.accent : t.muted} name={icon} size={21} /> : null)}
       {badge ? <View style={[styles.badge, { backgroundColor: badge, borderColor: t.bg }]} /> : null}
     </Pressable>
   )
