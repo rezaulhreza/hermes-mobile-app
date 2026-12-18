@@ -31,7 +31,9 @@ import { $pane, $wideOverride } from '@/store/pane'
 
 import { loadSample, loadToolChat } from './sample'
 
-const PORT = 8099
+// Two Simulators on one machine both dial 8099, and the first app to dial wins. A build made with
+// EXPO_PUBLIC_DRIVE_PORT dials that port instead; run the script with the same DRIVE_PORT.
+const PORT = Number(process.env.EXPO_PUBLIC_DRIVE_PORT) || 8099
 const REDIAL_MS = 1500
 const IDLE_MS = 4000
 const HOST_TEXT = 6

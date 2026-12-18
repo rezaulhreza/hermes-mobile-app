@@ -9,14 +9,16 @@
  *
  * Each argument is one JavaScript expression. `h` is the helper object from
  * `src/dev/driver.ts`. The app (development build only) dials this script on
- * a loopback port, so the script waits for that connection first.
+ * a loopback port (8099, or DRIVE_PORT for a build made with
+ * EXPO_PUBLIC_DRIVE_PORT), so the script waits for that connection first.
  */
 
 import { createRequire } from 'node:module'
 
 const { WebSocketServer } = createRequire(import.meta.url)('ws')
 
-const PORT = 8099
+// A build made with EXPO_PUBLIC_DRIVE_PORT dials that port: give the script the same DRIVE_PORT.
+const PORT = Number(process.env.DRIVE_PORT) || 8099
 const steps = process.argv.slice(2)
 
 if (!steps.length) {
