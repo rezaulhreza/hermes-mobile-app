@@ -202,3 +202,28 @@ export function progressWords(payload: { progress?: unknown; total?: unknown; pe
 
   return [amount, message].filter(Boolean).join(' · ')
 }
+
+/**
+ * The call failed, as its result says: an exit code that is not 0, an error
+ * text, or `success: false`. A result that is plain text says nothing, so it
+ * is not a failure.
+ */
+export function toolFailed(result: unknown): boolean {
+  let value = result
+
+  if (typeof result === 'string') {
+    try {
+      value = JSON.parse(result)
+    } catch {
+      return false
+    }
+  }
+
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return false
+  }
+
+  const { exit_code: exitCode, error, success } = value as { exit_code?: unknown; error?: unknown; success?: unknown }
+
+  return (typeof exitCode === 'number' && exitCode !== 0) || (typeof error === 'string' && error.trim() !== '') || success === false
+}

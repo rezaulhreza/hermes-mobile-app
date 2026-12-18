@@ -1,4 +1,4 @@
-import { progressWords, diffLines, finalAnswerKeys, hasToolDetail, storedToolOutput, toolDetail, toolInput, toolOutput } from '../tools'
+import { progressWords, diffLines, finalAnswerKeys, hasToolDetail, storedToolOutput, toolDetail, toolInput, toolFailed, toolOutput } from '../tools'
 
 describe('toolInput', () => {
   it('shows one text argument as it is', () => {
@@ -135,3 +135,19 @@ describe('a tool result with nothing in it', () => {
   })
 })
 
+
+describe('toolFailed', () => {
+  it('sees a failure in an exit code, an error or success: false', () => {
+    expect(toolFailed('{"output":"","exit_code":1}')).toBe(true)
+    expect(toolFailed({ error: 'No such file' })).toBe(true)
+    expect(toolFailed({ success: false })).toBe(true)
+  })
+
+  it('sees no failure in a good result or in plain text', () => {
+    expect(toolFailed('{"output":"ok","exit_code":0,"error":null}')).toBe(false)
+    expect(toolFailed({ error: '  ' })).toBe(false)
+    expect(toolFailed('error: this is only text')).toBe(false)
+    expect(toolFailed(null)).toBe(false)
+    expect(toolFailed([1])).toBe(false)
+  })
+})
