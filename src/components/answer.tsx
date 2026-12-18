@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native'
 import type { SentAttachment } from '@/core/attachments'
 import { answerFiles } from '@/core/host-files'
 import { streamChunks } from '@/core/stream-chunks'
+import { revealedText } from '@/core/text-pace'
 import type { TextPart } from '@/core/mentions'
 import { hostFilesThatExist } from '@/store/preview'
 import { space } from '@/theme/tokens'
@@ -11,19 +12,23 @@ import { space } from '@/theme/tokens'
 import type { ViewerTarget } from './attachment-viewer'
 import { SentAttachments } from './attachments'
 import { Markdown } from './markdown'
+import { usePacedCount } from './use-paced-text'
 
 /**
  * The words of the agent. A file on the host that the words name shows under
  * them as a picture or a file row, because a host path opens nothing on a
  * phone. The text is read for paths only when it is complete.
  *
- * A streaming answer keeps the same pieces when it ends: drawn again as one
- * piece, the whole answer mounted again and its height jumped.
+ * A streaming answer shows its text at an even pace (see `core/text-pace`).
+ * It keeps the same pieces when it ends: drawn again as one piece, the whole
+ * answer mounted again and its height jumped.
  */
 export function Answer({ text, streaming, onOpen, mentions }: { text: string; streaming: boolean; onOpen: (target: ViewerTarget) => void; /** Splits the words into plain text and the mentions that reach a bot: a group chat gives it. */ mentions?: (text: string) => readonly TextPart[] }) {
+  const count = usePacedCount(text, streaming)
+  const revealing = streaming || count < text.length
   // This row streamed while on screen: it stays in pieces after the end, so nothing mounts again.
-  const [streamed] = useState(streaming)
-  const shown = useMemo(() => (streaming ? { text, files: [] } : answerFiles(text)), [streaming, text])
+  const [streamed] = useState(revealing)
+  const shown = useMemo(() => (revealing ? { text: revealedText(text, count), files: [] } : answerFiles(text)), [revealing, text, count])
   // A row shows only for a file that is on the host: the agent can name a path it never wrote.
   const [files, setFiles] = useState<SentAttachment[]>([])
 
