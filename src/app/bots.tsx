@@ -5,13 +5,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, Image, Pressable, RefreshControl, SectionList, StyleSheet, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
+import { GlassButton } from '@/components/glass'
+import { ScreenHeader } from '@/components/screen-header'
 import { AvatarSheet } from '@/components/avatar-sheet'
 import { BotFace } from '@/components/bot-face'
 import { BotAvatar as Avatar, BotSheet, SectionSheet, SheetFrame } from '@/components/bot-sheet'
 import { ChoiceRow, ChoiceSheet } from '@/components/choice'
 import { NewRoomSheet } from '@/components/room-sheets'
 import { WorkingMark } from '@/components/working-mark'
-import { Button, Field, IconButton, Notice } from '@/components/ui'
+import { Button, Field, Notice } from '@/components/ui'
 import { messageWords } from '@/core/attachments'
 import { defaultLook, type Look } from '@/core/avatars'
 import { type Bot, botGroups, botMark, type BotMark, botNameProblem, botSlug, type BotSection, filterBots, knownSections, type Room } from '@/core/bots'
@@ -115,15 +117,16 @@ export default function Bots() {
 
   return (
     <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={[styles.fill, { backgroundColor: t.bg }]}>
-      <View style={styles.top}>
-        <IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />
-        <View style={styles.fill}>
-          <Text style={[type.small, { color: t.muted }]}>{bots ? `${bots.length} ${bots.length === 1 ? 'bot' : 'bots'}` : ' '}</Text>
-          <Text style={[type.title, { color: t.ink }]}>Bots</Text>
-        </View>
-        {roomsWritable ? <IconButton icon="users" label="New group chat" onPress={() => setGrouping(true)} /> : null}
-        <IconButton disabled={!bots} filled icon="plus" label="Add a bot" onPress={() => setAdding(true)} />
-      </View>
+      <ScreenHeader
+        subtitle={bots ? `${bots.length} ${bots.length === 1 ? 'agent' : 'agents'}` : undefined}
+        title="Agents"
+        trailing={
+          <>
+            {roomsWritable ? <GlassButton icon="users" label="New group chat" onPress={() => setGrouping(true)} /> : null}
+            <GlassButton disabled={!bots} icon="plus" label="Add a bot" onPress={() => setAdding(true)} primary />
+          </>
+        }
+      />
 
       {!bots ? (
         failure ? (
@@ -496,7 +499,6 @@ const styles = StyleSheet.create({
   avatarPhoto: { width: 48, height: 48, borderRadius: 24 },
   unread: { position: 'absolute', top: -3, right: -3, width: 14, height: 14, borderRadius: 7, borderWidth: 2 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  top: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.xs },
   content: { padding: space.lg, paddingTop: space.sm, paddingBottom: space.xl, maxWidth: 760, width: '100%', alignSelf: 'center' },
   search: { minHeight: TOUCH, paddingHorizontal: space.md, borderRadius: radius.md, marginBottom: space.sm },
   chip: { paddingHorizontal: space.sm, paddingVertical: 3, borderRadius: radius.pill },
