@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, FlatList, type ListRenderItem, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { FilterIcon } from '@/components/agents/filter-icon'
 import { AgentHeader, AllChatsRow, CatchUpRow, ChatRow, DayHeading, NoChatsRow } from '@/components/agents/rows'
 import { useMinute } from '@/components/agents/use-minute'
 import { useStable } from '@/components/agents/use-stable'
@@ -449,7 +450,9 @@ export default function Agents() {
             </Text>
           </View>
           <NativeMenu items={menuItems} onSelect={onHomeMenu} title="View options">
-            <GlassButton icon="sliders" label="View options" />
+            <GlassButton label="View options">
+              <FilterIcon colour={t.ink} />
+            </GlassButton>
           </NativeMenu>
           <View>
             <GlassButton icon="bell" label={bell ? `Notifications, ${bell} ${bell === 1 ? 'needs' : 'need'} you` : 'Notifications'} onPress={() => (tap(), setInbox(true))} />

@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ActivityIndicator, Alert, FlatList, type ListRenderItem, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { FilterIcon } from '@/components/agents/filter-icon'
 import { ThinkingDots } from '@/components/agents/marks'
 import { AgentFace, ChatRow, DayHeading } from '@/components/agents/rows'
 import { NewChatField } from '@/components/agents/new-chat-field'
@@ -213,7 +214,7 @@ export default function AgentScreen() {
           />
           <NativeMenu items={viewMenu} onSelect={onMenu} title="View options">
             <View accessibilityLabel="View options" accessibilityRole="button" style={styles.searchButton}>
-              <Feather color={t.ink} name="sliders" size={18} />
+              <FilterIcon colour={t.ink} />
             </View>
           </NativeMenu>
         </GlassView>
