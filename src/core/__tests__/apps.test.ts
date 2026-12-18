@@ -46,3 +46,9 @@ describe('pinsFor', () => {
     expect(pinsFor({ fresh: ['vault'] }, 'fresh')).toEqual(['vault'])
   })
 })
+
+describe('Settings', () => {
+  it('is not a tile: the gear button of Apps opens it', () => {
+    expect(appById('settings')).toBeUndefined()
+  })
+})

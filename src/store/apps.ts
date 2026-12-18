@@ -30,11 +30,7 @@ export function toggleAppPin(id: AppId): 'pinned' | 'unpinned' | 'full' {
 
 export type { AppTile }
 
-/** Open what a tile opens: a tab of the tab group, or a screen over it. */
+/** Open what a tile opens: a screen over the tabs, pushed so its back button returns. */
 export function openApp(app: Pick<AppTile, 'opens'>): void {
-  if ('tab' in app.opens) {
-    router.navigate(`/(tabs)/${app.opens.tab}`)
-  } else {
-    router.push(app.opens.path as Href)
-  }
+  router.push(app.opens.path as Href)
 }

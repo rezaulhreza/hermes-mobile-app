@@ -16,7 +16,7 @@ import { Pressable, type StyleProp, StyleSheet, type ViewStyle } from 'react-nat
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 
 import type { IconName } from '@/components/ui'
-import { useTheme } from '@/theme/use-theme'
+import { usePalette } from '@/theme/use-theme'
 
 import { GlassView } from './glass-view'
 
@@ -30,11 +30,13 @@ export interface GlassButtonProps {
   primary?: boolean
   disabled?: boolean
   size?: number
+  /** A place that is always dark (the terminal) keeps a dark button in light mode. */
+  scheme?: 'light' | 'dark'
   style?: StyleProp<ViewStyle>
 }
 
-export const GlassButton = memo(function GlassButton({ icon, children, label, onPress, onLongPress, primary, disabled, size = 48, style }: GlassButtonProps) {
-  const t = useTheme()
+export const GlassButton = memo(function GlassButton({ icon, children, label, onPress, onLongPress, primary, disabled, size = 48, scheme, style }: GlassButtonProps) {
+  const t = usePalette(scheme)
   const scale = useSharedValue(1)
   const pressStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }))
   const onPressIn = useCallback(() => {
@@ -63,7 +65,7 @@ export const GlassButton = memo(function GlassButton({ icon, children, label, on
         {primary ? (
           <Animated.View style={[styles.centre, shape, { backgroundColor: t.accentFill }]}>{content}</Animated.View>
         ) : (
-          <GlassView pointerEvents="none" style={[styles.centre, shape]}>
+          <GlassView pointerEvents="none" scheme={scheme} style={[styles.centre, shape]}>
             {content}
           </GlassView>
         )}

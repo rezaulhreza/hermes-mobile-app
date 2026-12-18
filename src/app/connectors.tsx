@@ -1,10 +1,11 @@
 import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
-import { router, useLocalSearchParams } from 'expo-router'
+import { useLocalSearchParams } from 'expo-router'
 import { memo, useEffect, useMemo, useState } from 'react'
 import { ActivityIndicator, AppState, FlatList, Image, Linking, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
+import { ScreenHeader } from '@/components/screen-header'
 import { BotAvatar, SheetFrame } from '@/components/bot-sheet'
 import { ChoiceRow, ChoiceSheet } from '@/components/choice'
 import { Button, Field, IconButton, Notice } from '@/components/ui'
@@ -64,10 +65,7 @@ export default function Connectors() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.fill}>
-      <View style={[styles.header, { borderBottomColor: t.line }]}>
-        <IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />
-        <Text style={[type.heading, styles.fill, { color: t.ink }]}>Connected apps</Text>
-      </View>
+      <ScreenHeader title="Connectors" />
 
       <FlatList
         automaticallyAdjustKeyboardInsets
@@ -358,7 +356,6 @@ function AccountRow({ account, others, t }: { account: ConnectorAccount; others:
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   wait: { marginTop: space.xl },
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingBottom: space.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   top: { gap: space.sm, marginBottom: space.sm },
   content: { padding: space.lg, gap: space.sm, maxWidth: 760, width: '100%', alignSelf: 'center', flexGrow: 1 },
   search: { minHeight: TOUCH, paddingHorizontal: space.md, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },

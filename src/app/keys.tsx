@@ -1,13 +1,13 @@
 import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
-import { router } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
 import { ActivityIndicator, Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { GlassSheet, SheetCloseButton } from '@/components/glass'
+import { GlassButton, GlassSheet, SheetCloseButton } from '@/components/glass'
+import { ScreenHeader } from '@/components/screen-header'
 import { SecretForm } from '@/components/secret-form'
-import { Button, Field, IconButton, Notice } from '@/components/ui'
+import { Button, Field, Notice } from '@/components/ui'
 import { filterKeys, keyProblem, type KeyRow } from '@/core/providers'
 import { $linkState } from '@/store/link'
 import { $keys, loadKeys, removeKey, saveKey } from '@/store/providers'
@@ -37,11 +37,7 @@ export default function Keys() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.fill}>
-      <View style={[styles.header, { borderBottomColor: t.line }]}>
-        <IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />
-        <Text style={[type.heading, styles.fill, { color: t.ink }]}>API keys</Text>
-        <IconButton disabled={!keys} filled icon="plus" label="Add a key by name" onPress={() => setAdding(true)} />
-      </View>
+      <ScreenHeader title="API keys" trailing={<GlassButton disabled={!keys} icon="plus" label="Add a key by name" onPress={() => setAdding(true)} primary />} />
 
       {!keys ? (
         failure ? (

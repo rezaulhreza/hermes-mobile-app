@@ -1,11 +1,11 @@
 import { useStore } from '@nanostores/react'
-import { router } from 'expo-router'
 import { Feather } from '@expo/vector-icons'
 import { useEffect, useState } from 'react'
 import { Alert, FlatList, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { GlassSheet, SheetCloseButton } from '@/components/glass'
+import { ScreenHeader } from '@/components/screen-header'
 import { Card, IconButton } from '@/components/ui'
 import { EngineChoices } from '@/components/voice-engines'
 import { DEEPGRAM_VOICES, EXPRESSIVITY, expressivityName, LANGUAGES, languageName, voiceName } from '@/core/live-voice'
@@ -69,10 +69,7 @@ export default function Voice() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.fill}>
-      <View style={[styles.header, { borderBottomColor: t.line }]}>
-        <IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />
-        <Text style={[type.heading, styles.fill, { color: t.ink }]}>Voice</Text>
-      </View>
+      <ScreenHeader title="Voice" />
 
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={[type.small, styles.section, { color: t.muted }]}>Speech engine of Live voice</Text>

@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { GlassSheet, SheetCloseButton } from '@/components/glass'
 import { KeyboardRoom } from '@/components/keyboard'
+import { ScreenHeader } from '@/components/screen-header'
 import { Button, Field, type IconName } from '@/components/ui'
 import { HermesApi } from '@/core/api'
 import {
@@ -78,11 +79,13 @@ export default function SignIn() {
 
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: t.bg }]}>
+      {/* The first sign-in has nothing to go back to. Another workspace is added over Settings: it closes. */}
+      {hasWorkspace ? <ScreenHeader leave="close" title="Add a workspace" /> : null}
       <KeyboardRoom style={styles.fill}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.head}>
             <Image source={require('../../assets/images/icon.png')} style={styles.logo} />
-            <Text style={[type.title, { color: t.ink }]}>{hasWorkspace ? 'Add a workspace' : 'Connect to Hermes'}</Text>
+            {hasWorkspace ? null : <Text style={[type.title, { color: t.ink }]}>Connect to Hermes</Text>}
             <Text style={[type.body, { color: t.muted }]}>
               Enter the address of your Hermes and the account you use there.
             </Text>

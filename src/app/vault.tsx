@@ -1,13 +1,13 @@
 import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
-import { router } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { GlassSheet, SheetCloseButton } from '@/components/glass'
+import { GlassButton, GlassSheet, SheetCloseButton } from '@/components/glass'
 import { KeyboardRoom } from '@/components/keyboard'
-import { Button, Card, Field, IconButton, type IconName, Notice } from '@/components/ui'
+import { ScreenHeader } from '@/components/screen-header'
+import { Button, Card, Field, type IconName, Notice } from '@/components/ui'
 import {
   emptyVaultForm,
   VAULT_KINDS,
@@ -61,11 +61,7 @@ export default function Vault() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.fill}>
-      <View style={[styles.header, { borderBottomColor: t.line }]}>
-        <IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />
-        <Text style={[type.heading, styles.fill, { color: t.ink }]}>Logins and cards</Text>
-        <IconButton disabled={linkState !== 'open'} filled icon="plus" label="Add to the vault" onPress={() => setAdding(true)} />
-      </View>
+      <ScreenHeader title="Vault" trailing={<GlassButton disabled={linkState !== 'open'} icon="plus" label="Add to the vault" onPress={() => setAdding(true)} primary />} />
 
       {items === null ? (
         failure ? (

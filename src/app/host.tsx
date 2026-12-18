@@ -1,13 +1,13 @@
 import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
-import { router } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
+import { ScreenHeader } from '@/components/screen-header'
 import { BotModelSheet, SheetFrame } from '@/components/bot-sheet'
 import { ChoiceRow, ChoiceSheet } from '@/components/choice'
-import { Button, Field, IconButton } from '@/components/ui'
+import { Button, Field } from '@/components/ui'
 import { faultWords } from '@/core/format'
 import { type Endpoint, endpointProblem, helperLine, memoryName, taskName } from '@/core/host-settings'
 import { modelLabel } from '@/core/models'
@@ -66,11 +66,7 @@ export default function Host() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.fill}>
-      <View style={[styles.header, { borderBottomColor: t.line }]}>
-        <IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />
-        <Text style={[type.heading, styles.fill, { color: t.ink }]}>Helper models and memory</Text>
-        {busy ? <ActivityIndicator color={t.muted} /> : null}
-      </View>
+      <ScreenHeader title="Helper models and memory" trailing={busy ? <ActivityIndicator color={t.muted} /> : null} />
 
       <ScrollView contentContainerStyle={styles.content}>
         {fault ? (
@@ -219,7 +215,6 @@ function EndpointSheet({ onClose }: { onClose: () => void }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingBottom: space.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   content: { padding: space.lg, gap: space.sm, maxWidth: 760, width: '100%', alignSelf: 'center' },
   section: { fontWeight: '700', marginTop: space.md },
   fault: { padding: space.md, borderRadius: radius.md, overflow: 'hidden' },

@@ -23,7 +23,7 @@ import { type ComponentType, memo } from 'react'
 import { AccessibilityInfo, Platform, StyleSheet, useColorScheme, View, type ViewProps } from 'react-native'
 
 import { glassMode, type GlassMode } from '@/core/glass'
-import { useTheme } from '@/theme/use-theme'
+import { usePalette } from '@/theme/use-theme'
 
 /** The user's "Reduce transparency". One listener for the whole app, open only while a glass is on screen. */
 const $reduceTransparency = atom(false)
@@ -63,11 +63,14 @@ export function useGlassMode(): GlassMode {
 export interface GlassViewProps extends ViewProps {
   interactive?: boolean
   edge?: boolean
+  /** A place that is always dark (the terminal) draws dark glass in light mode too. */
+  scheme?: 'light' | 'dark'
 }
 
-export const GlassView = memo(function GlassView({ interactive, edge = true, style, children, ...rest }: GlassViewProps) {
-  const t = useTheme()
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light'
+export const GlassView = memo(function GlassView({ interactive, edge = true, scheme: forced, style, children, ...rest }: GlassViewProps) {
+  const system = useColorScheme() === 'dark' ? 'dark' : 'light'
+  const scheme = forced ?? system
+  const t = usePalette(forced)
   const mode = useGlassMode()
   const edgeStyle = edge ? { borderWidth: StyleSheet.hairlineWidth, borderColor: t.glassEdge } : null
 

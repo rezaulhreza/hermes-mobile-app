@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
+import { GlassButton } from '@/components/glass'
+import { ScreenHeader } from '@/components/screen-header'
 import { BotAvatar } from '@/components/bot-sheet'
 import { KeyboardRoom } from '@/components/keyboard'
 import { Markdown } from '@/components/markdown'
@@ -237,20 +239,11 @@ export default function RoomScreen() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={styles.fill}>
-      <View style={[styles.header, { borderBottomColor: t.line }]}>
-        <IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />
-        <View style={styles.fill}>
-          <Text numberOfLines={1} style={[type.heading, { color: t.ink }]}>
-            {room?.name ?? 'Group chat'}
-          </Text>
-          {room ? (
-            <Text numberOfLines={1} style={[type.small, { color: t.muted }]}>
-              {room.members.map(name => `${byName.get(name)?.title ?? name}${name === lead ? ' (lead)' : ''}`).join(', ')}
-            </Text>
-          ) : null}
-        </View>
-        {room && writable && !room.unmade ? <IconButton icon="sliders" label="Group chat settings" onPress={() => setSettings(true)} /> : null}
-      </View>
+      <ScreenHeader
+        subtitle={room ? room.members.map(name => `${byName.get(name)?.title ?? name}${name === lead ? ' (lead)' : ''}`).join(', ') : undefined}
+        title={room?.name ?? 'Group chat'}
+        trailing={room && writable && !room.unmade ? <GlassButton icon="sliders" label="Group chat settings" onPress={() => setSettings(true)} /> : null}
+      />
       <KeyboardRoom style={styles.fill}>
 
       {!room ? (
@@ -590,7 +583,6 @@ function Message({ message, bot, marked, full, onReadAll, onOpen, onFetch, onRep
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingBottom: space.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   row: { gap: space.sm },
   divider: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
   line: { flex: 1, height: StyleSheet.hairlineWidth },

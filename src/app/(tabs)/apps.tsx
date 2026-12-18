@@ -1,12 +1,13 @@
 import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
+import { router } from 'expo-router'
 import { memo, useCallback } from 'react'
 import { Alert, FlatList, type ListRenderItem, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { AppIcon } from '@/components/app-icon'
 import { GlassButton } from '@/components/glass'
-import { APPS, appById, type AppTile } from '@/core/apps'
+import { APPS, type AppTile } from '@/core/apps'
 import { tap } from '@/native/haptics'
 import { $pinnedApps, openApp, toggleAppPin } from '@/store/apps'
 import { space, type } from '@/theme/tokens'
@@ -14,20 +15,20 @@ import { useTheme } from '@/theme/use-theme'
 
 import { TAB_BAR_CLEARANCE } from './_layout'
 
-/** The Apps tab: every screen that is not a tab, as a grid of tiles. Hold a tile to pin it to the tab bar. */
+/** The Apps tab: every screen that is not a tab, as a grid of tiles, and Settings behind the gear button. Hold a tile to pin it to the tab bar. */
 export default function Apps() {
   const t = useTheme()
   const insets = useSafeAreaInsets()
   const pinned = useStore($pinnedApps)
 
-  const renderItem = useCallback<ListRenderItem<AppTile>>(({ item }) => <Tile app={item} pinned={pinned.includes(item)} />, [pinned])
+  const renderItem = useCallback<ListRenderItem<AppTile | null>>(({ item }) => (item ? <Tile app={item} pinned={pinned.includes(item)} /> : <View style={[styles.tile, styles.filler]} />), [pinned])
 
   return (
     <View style={[styles.fill, { backgroundColor: t.bg }]}>
       <FlatList
         columnWrapperStyle={styles.columns}
         contentContainerStyle={[styles.content, { paddingTop: insets.top + space.sm, paddingBottom: TAB_BAR_CLEARANCE }]}
-        data={APPS}
+        data={CELLS}
         keyExtractor={keyOf}
         ListFooterComponent={<Text style={[styles.hint, { color: t.muted }]}>Hold a tile to pin it to the tab bar</Text>}
         ListHeaderComponent={
@@ -45,9 +46,12 @@ export default function Apps() {
   )
 }
 
-const keyOf = (app: AppTile) => app.id
+/** An odd count gets an empty last cell, so the last tile keeps the width of the others. */
+const CELLS: readonly (AppTile | null)[] = APPS.length % 2 ? [...APPS, null] : APPS
 
-const openSettings = () => openApp(appById('settings')!)
+const keyOf = (app: AppTile | null) => app?.id ?? 'filler'
+
+const openSettings = () => router.push('/settings')
 
 function pin(app: AppTile) {
   const result = toggleAppPin(app.id)
@@ -93,6 +97,8 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: space.lg, gap: 10, maxWidth: 760, width: '100%', alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: space.sm },
   columns: { gap: 10 },
+  // The box of a tile, so the last tile keeps its width; nothing shows.
+  filler: { borderColor: 'transparent' },
   tile: { flex: 1, minHeight: 104, padding: 14, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, justifyContent: 'space-between' },
   title: { fontSize: 16, fontWeight: '600' },
   subtitle: { fontSize: 12, paddingTop: 2 },
