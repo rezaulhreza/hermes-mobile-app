@@ -45,6 +45,16 @@ describe('groupToolCalls', () => {
     expect(rows.map(row => row.kind)).toEqual(['tools', 'assistant', 'tools'])
   })
 
+  it('keeps a group at the top of the chat when an older page of calls comes', () => {
+    const shown = [call('terminal', { key: 'i0' }), call('terminal', { key: 'i1' }), text('done')]
+    const older = [call('read_file', { key: 'o40.i7' }), call('read_file', { key: 'o40.i8' })]
+    const before = groupToolCalls(shown)
+    const after = groupToolCalls([...older, ...shown])
+
+    expect(after.map(row => row.key)).toEqual(['o40.i7', ...before.map(row => row.key)])
+    expect(sameRow(after[1], before[0])).toBe(true)
+  })
+
   it('keeps a single call as its own row', () => {
     const one = call('terminal')
 

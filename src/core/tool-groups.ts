@@ -107,9 +107,18 @@ function group(calls: ToolCall[]): ToolGroup {
   }
 }
 
+/** The page of older history a row came from (`o40.` in its key), or '' for the rows the chat opened with. */
+function pageOf(key: string): string {
+  return /^o\d+\./.exec(key)?.[0] ?? ''
+}
+
 /**
  * The rows of the timeline. Two or more calls in a row become one group; a
  * single call stays its own row, as it says more than "Ran a command".
+ *
+ * Calls of two pages of history never join. A group is keyed by its first
+ * call, so a page of older calls that joined the group at the top of the chat
+ * gave it a new key: the row mounted again under the user's eyes and flickered.
  */
 export function groupToolCalls(items: readonly TranscriptItem[]): TimelineRow[] {
   const rows: TimelineRow[] = []
@@ -127,6 +136,10 @@ export function groupToolCalls(items: readonly TranscriptItem[]): TimelineRow[] 
 
   for (const item of items) {
     if (item.kind === 'tool') {
+      if (run.length && pageOf(run[0].key) !== pageOf(item.key)) {
+        close()
+      }
+
       run.push(item)
     } else {
       close()
