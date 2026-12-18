@@ -897,7 +897,6 @@ const styles = StyleSheet.create({
   bubble: { maxWidth: '100%', paddingHorizontal: space.md, paddingVertical: space.sm + 2, borderRadius: radius.lg - 4, borderBottomRightRadius: 4, gap: space.sm },
   teach: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   waiting: { opacity: 0.6 },
-  dim: { opacity: 0.55 },
   tool: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   requests: { flexGrow: 0, flexShrink: 0 },
   request: { paddingHorizontal: space.md, paddingBottom: space.sm, maxWidth: 760, width: '100%', alignSelf: 'center' },

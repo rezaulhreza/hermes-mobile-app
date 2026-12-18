@@ -56,7 +56,7 @@ interface IconButtonProps {
   icon: IconName | 'waveform'
   label: string
   onPress: () => void
-  /** The main action of a place: lime, with ink on it. */
+  /** The main action of a place: the primary fill, with its own ink on it. */
   filled?: boolean
   /** A soft circle behind the icon, for a button that floats over content. Otherwise the icon stands alone. */
   soft?: boolean
