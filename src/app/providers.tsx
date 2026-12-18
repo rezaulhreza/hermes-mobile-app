@@ -1,10 +1,10 @@
 import { Feather } from '@expo/vector-icons'
 import { useStore } from '@nanostores/react'
-import { router } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
 import { ActivityIndicator, Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { ScreenHeader } from '@/components/screen-header'
 import { SecretForm } from '@/components/secret-form'
 import { Button, IconButton, Notice } from '@/components/ui'
 import { modelLabel } from '@/core/models'
@@ -37,10 +37,7 @@ export default function Providers() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.fill, { backgroundColor: t.bg }]}>
-      <View style={[styles.header, { borderBottomColor: t.line }]}>
-        <IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />
-        <Text style={[type.heading, styles.fill, { color: t.ink }]}>Providers and models</Text>
-      </View>
+      <ScreenHeader title="Providers" />
 
       {!options ? (
         failure ? (

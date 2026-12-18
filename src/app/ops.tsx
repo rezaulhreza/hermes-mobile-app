@@ -4,8 +4,9 @@ import { useEffect, useState } from 'react'
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
+import { ScreenHeader } from '@/components/screen-header'
 import { ChoiceRow, ChoiceSheet } from '@/components/choice'
-import { Button, IconButton, Notice } from '@/components/ui'
+import { Button, Notice } from '@/components/ui'
 import { faultWords, relativeTime } from '@/core/format'
 import { modelLabel } from '@/core/models'
 import { type BackgroundJob, CARE_JOBS, type CareJob, dayName, type Fact, type ForeignChat, LOG_FILES, type LogLine, OPS_VIEWS, type OpsView, shortCount, uptimeWords, type UsageDay, type UsageModel } from '@/core/ops'
@@ -296,10 +297,7 @@ export default function Ops() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.fill, { backgroundColor: t.bg }]}>
-      <View style={[styles.header, { borderBottomColor: t.line }]}>
-        <IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />
-        <Text style={[type.heading, styles.fill, { color: t.ink }]}>The host</Text>
-      </View>
+      <ScreenHeader title="Ops" />
 
       <FlatList
         ListEmptyComponent={
@@ -347,7 +345,6 @@ export default function Ops() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   wait: { marginTop: space.xl },
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingBottom: space.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   top: { gap: space.sm, marginBottom: space.sm },
   content: { padding: space.lg, gap: space.sm, maxWidth: 760, width: '100%', alignSelf: 'center', flexGrow: 1 },
   fact: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: TOUCH, paddingVertical: space.sm, borderBottomWidth: StyleSheet.hairlineWidth },

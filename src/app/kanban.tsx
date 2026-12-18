@@ -1,9 +1,10 @@
 import { useStore } from '@nanostores/react'
-import { router } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
+import { GlassButton } from '@/components/glass'
+import { ScreenHeader } from '@/components/screen-header'
 import { BotAvatar, SheetFrame } from '@/components/bot-sheet'
 import { type Choice, ChoiceRow, ChoiceSheet } from '@/components/choice'
 import { Markdown } from '@/components/markdown'
@@ -60,11 +61,7 @@ export default function Kanban() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.fill, { backgroundColor: t.bg }]}>
-      <View style={[styles.header, { borderBottomColor: t.line }]}>
-        <IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />
-        <Text style={[type.heading, styles.fill, { color: t.ink }]}>Board</Text>
-        <IconButton disabled={!columns} filled icon="plus" label="Add a card" onPress={() => setAdding(true)} />
-      </View>
+      <ScreenHeader title="Kanban" trailing={<GlassButton disabled={!columns} icon="plus" label="Add a card" onPress={() => setAdding(true)} primary />} />
 
       {!columns ? (
         failure ? (
@@ -343,7 +340,6 @@ const styles = StyleSheet.create({
   tab: { minHeight: 36, maxWidth: 220, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
   fill: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingBottom: space.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   top: { gap: space.sm, marginBottom: space.sm },
   content: { padding: space.lg, gap: space.sm, maxWidth: 760, width: '100%', alignSelf: 'center', flexGrow: 1 },
   card: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: TOUCH + 16, padding: space.md, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
