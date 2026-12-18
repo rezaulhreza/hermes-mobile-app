@@ -150,7 +150,7 @@ export default function AgentScreen() {
     <View style={[styles.fill, { backgroundColor: t.bg }]}>
       <FlatList
         ListEmptyComponent={
-          chats?.loading ? (
+          !chats || chats.loading ? (
             <View style={styles.loading}>
               <ActivityIndicator accessibilityLabel="Loading chats" color={t.muted} />
             </View>
