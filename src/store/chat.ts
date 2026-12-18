@@ -19,7 +19,8 @@ import type {
   SessionCreateResult,
   SessionLiveInfo,
   SessionResumeResult,
-  SessionTitleResult
+  SessionTitleResult,
+  SessionUsageResult
 } from '@/core/gateway/gateway-contract.generated'
 import { type Attachment, promptWithAttachments, type SentAttachment, sentAttachment } from '@/core/attachments'
 import { phoneAction, type PhoneAction, phoneBlock, phoneCompletions } from '@/core/commands'
@@ -794,6 +795,13 @@ export function stopTurn(sessionId: string): Promise<unknown> {
 
 export function loadModelOptions(sessionId: string): Promise<ModelOptionsResult> {
   return rpc<ModelOptionsResult>('model.options', { session_id: sessionId })
+}
+
+/** The host's usage report of one live conversation: context used and, where the host prices it, the cost. */
+export function loadSessionUsage(sessionId: string): Promise<SessionUsageResult> {
+  const profile = botOfChat($conversations.get()[sessionId]?.profile)
+
+  return rpc<SessionUsageResult>('session.usage', { session_id: sessionId, ...(profile ? { profile } : {}) })
 }
 
 export type ModelSwitch = { done: true } | { done: false; confirmMessage: string }
