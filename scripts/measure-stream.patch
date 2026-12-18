@@ -1,0 +1,26 @@
+diff --git a/src/app/_layout.tsx b/src/app/_layout.tsx
+index e64bb4a..204d239 100644
+--- a/src/app/_layout.tsx
++++ b/src/app/_layout.tsx
+@@ -30,7 +30,7 @@ import { clearWorkspace } from '@/store/workspace'
+ import { $activeWorkspace, loadWorkspaces } from '@/store/workspaces'
+ import { useTheme } from '@/theme/use-theme'
+ 
+-if (__DEV__) {
++if (true) { // MEASURE ONLY
+   // Lets scripts/drive.mjs press and type in the Simulator. Not in a release bundle.
+   void import('@/dev/driver')
+ }
+diff --git a/src/app/chat/[id].tsx b/src/app/chat/[id].tsx
+index d993365..eefa848 100644
+--- a/src/app/chat/[id].tsx
++++ b/src/app/chat/[id].tsx
+@@ -500,7 +500,7 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
+               onMomentumScrollEnd={onUserScroll}
+               onScrollBeginDrag={onDragStart}
+               onScrollEndDrag={onUserScroll}
+-              ref={list}
++              ref={node => { list.current = node; (globalThis as { __chatList?: unknown }).__chatList = node /* MEASURE ONLY */ }}
+               renderItem={({ item }) => <Row final={finals.has(item.key)} item={item} onOpen={setViewing} onTool={setTool} />}
+               windowSize={7}
+             />

@@ -29,7 +29,8 @@ import { $wake, setWake } from '@/store/wake'
 import { $work } from '@/store/work'
 import { $pane, $wideOverride } from '@/store/pane'
 
-import { loadSample, loadToolChat } from './sample'
+import { loadSample, loadToolChat, olderPage } from './sample'
+import { streamTurn, watchFrames } from './stream-sim'
 
 // Two Simulators on one machine both dial 8099, and the first app to dial wins. A build made with
 // EXPO_PUBLIC_DRIVE_PORT dials that port instead; run the script with the same DRIVE_PORT.
@@ -45,6 +46,18 @@ interface Fiber {
   memoizedProps: Record<string, unknown> | string | null
   /** The instance of a class component: a list has `scrollToOffset`. */
   stateNode?: unknown
+}
+
+interface ScrollMetrics {
+  offset: number
+  contentLength: number
+  visibleLength: number
+}
+
+interface ScrollingList {
+  scrollToOffset?: (to: { offset: number; animated: boolean }) => void
+  _scrollMetrics?: ScrollMetrics
+  _listRef?: { _scrollMetrics?: ScrollMetrics }
 }
 
 interface DevToolsHook {
@@ -148,6 +161,61 @@ const helpers = {
   sample: loadSample,
   /** A chat with many tool calls; `true` streams a turn of calls too. */
   toolChat: loadToolChat,
+  /** Play a streamed turn with tool calls into an open chat, and count the slow frames: see `stream-sim.ts`. */
+  streamTurn,
+  /** A page of older history for an open chat, as a host sends it: see `sample.ts`. */
+  olderPage,
+  /**
+   * Scroll the chat to its top, load an older page there (see `olderPage`) and
+   * follow the scroll position on every frame: the content the user reads must
+   * not move. An inverted list counts its offset from the newest row, so the
+   * position must never go down while the page comes. A release build has no
+   * tree to search: there the chat screen may leave its list in `__chatList`.
+   */
+  topLoad: async (ms = 500) => {
+    const list = fibers()
+      .flatMap(fiber => {
+        const node = fiber.stateNode as ScrollingList | null | undefined
+
+        return typeof node?.scrollToOffset === 'function' ? [node] : []
+      })
+      .at(-1) ?? (globalThis as { __chatList?: ScrollingList }).__chatList
+    // A FlatList keeps the position in the VirtualizedList it wraps.
+    const metrics = list?._scrollMetrics ?? list?._listRef?._scrollMetrics
+
+    if (!list || !metrics) {
+      return 'no list'
+    }
+
+    list.scrollToOffset?.({ offset: 1e7, animated: false })
+    await new Promise(resolve => setTimeout(resolve, 600))
+    const start = metrics.offset
+    const offsets: number[] = []
+    let watching = true
+    const frame = () => {
+      offsets.push(metrics.offset)
+
+      if (watching) {
+        requestAnimationFrame(frame)
+      }
+    }
+
+    requestAnimationFrame(frame)
+    const page = olderPage('sample-tools', ms)
+
+    // The user reaches the top while the page loads, so the spinner is on screen when the rows come.
+    await new Promise(resolve => setTimeout(resolve, 150))
+    list.scrollToOffset?.({ offset: 1e7, animated: false })
+    await page
+    await new Promise(resolve => setTimeout(resolve, 1200))
+    watching = false
+
+    const top = Math.max(...offsets)
+
+    return { start: Math.round(start), top: Math.round(top), lowestAfterTop: Math.round(Math.min(...offsets.slice(offsets.indexOf(top)))), lowest: Math.round(Math.min(...offsets)), end: Math.round(metrics.offset), downMoves: offsets.filter((offset, index) => index > 0 && offset < offsets[index - 1] - 0.5).length }
+  },
+  /** Count the slow frames from now until the returned function is called. */
+  watchFrames,
   /** The requests since the last call, then an empty list. */
   times: () => requestTimes.splice(0),
   /** Run `action`, then count the milliseconds until a text with `sees` is on screen. */

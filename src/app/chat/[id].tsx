@@ -40,6 +40,7 @@ import { MentionText } from '@/components/mention-text'
 import { SourcesButton, SourcesSheet } from '@/components/sources'
 import { ModelSheet } from '@/components/model-sheet'
 import { ChatHeader, chatHeaderSpace, type ChatPlace, useEvent } from '@/components/chat-header'
+import { Fold } from '@/components/fold'
 import { ScrollFade } from '@/components/glass'
 import { PreviewPane, PreviewPill } from '@/components/preview-pane'
 import { BackgroundPanel } from '@/components/background-panel'
@@ -295,23 +296,51 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
   // only the rows on screen drawn. A list in reading order drew every row of a long chat to get there.
   const newestFirst = useMemo(() => groupToolCalls(transcript?.items ?? []).reverse(), [transcript?.items])
 
+  // Where the list came to rest after the user moved it.
+  const restingAt = useRef({ offset: 0, away: false, dragging: false })
+
   // Read the position only after the user moved the list. The list also moves while its rows
   // are measured, and that must not count as "the user scrolled up".
   const onUserScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     // In an inverted list the newest message is at offset 0.
     const away = event.nativeEvent.contentOffset.y > END_SLACK
 
+    restingAt.current = { offset: event.nativeEvent.contentOffset.y, away, dragging: false }
     setAwayFromEnd(away)
   }
 
   // A finger on the list holds the rows still at once. Without it, each streamed piece moved the
   // rows under the finger until the drag ended, and the user could not scroll back while it streamed.
-  const onDragStart = () => setAwayFromEnd(true)
+  const onDragStart = () => {
+    restingAt.current = { ...restingAt.current, away: true, dragging: true }
+    setAwayFromEnd(true)
+  }
+
 
   const toEnd = () => {
+    restingAt.current = { offset: 0, away: false, dragging: false }
     setAwayFromEnd(false)
     list.current?.scrollToOffset({ offset: 0, animated: true })
   }
+
+  const olderRead = conversation?.history?.offset
+
+  // An older page came while the user reads away from the newest message. The list keeps the place
+  // to hold from the last time its row count changed, and that was while the place was not held: it
+  // then moves its window of drawn rows one row down and waits for a scroll before it draws again.
+  // The rows at the top of the screen stayed blank until the finger moved. A scroll of one point
+  // lets it draw them; the text the user reads does not move.
+  useEffect(() => {
+    const { offset, away, dragging } = restingAt.current
+
+    if (olderRead === undefined || !away || dragging) {
+      return
+    }
+
+    const frame = requestAnimationFrame(() => list.current?.scrollToOffset({ offset: Math.max(0, offset - 1), animated: false }))
+
+    return () => cancelAnimationFrame(frame)
+  }, [olderRead])
   const attachments = useStore($attachments)[sessionId ?? '']
   const staged = attachments ?? NO_ATTACHMENTS
   const [adding, setAdding] = useState(false)
@@ -470,7 +499,9 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
               ListHeaderComponent={
                 <>
                   {sessionId ? <AgentsCard running={running} sessionId={sessionId} storedId={conversation?.storedId} /> : null}
-                  {running ? <Working status={transcript?.status ?? null} /> : null}
+                  <Fold open={running}>
+                    <Working status={transcript?.status ?? null} />
+                  </Fold>
                   {newestFirst.length > 0 ? <DockSpace height={dockHeight} /> : null}
                 </>
               }
@@ -485,8 +516,10 @@ export function ChatScreen({ params, embedded }: { params: ChatParams; embedded?
               // the first row after the newest: the newest row is the one that grows, and its own start
               // never moves, so holding it let the rows slide under the finger.
               maintainVisibleContentPosition={awayFromEnd ? HOLD_READING_PLACE : undefined}
-              // The list is upside down: its footer is above the oldest row on screen.
-              ListFooterComponent={conversation?.history?.loading ? <ActivityIndicator color={t.muted} style={styles.older} /> : null}
+              // The list is upside down: its footer is above the oldest row on screen. It keeps its height
+              // once the chat reads pages: the spinner left in the same frame the older rows came, and the
+              // rows mount a few a frame, so the list was shorter for a moment and the top jumped down.
+              ListFooterComponent={conversation?.history ? <OlderSpace loading={conversation.history.loading} /> : null}
               // Few rows a frame: when the newest row grows very tall, the list mounts older rows in batches,
               // and eight long rows in one frame were a stall.
               maxToRenderPerBatch={3}
@@ -671,6 +704,17 @@ const DELIVERY_LABEL: Record<Delivery, string> = {
   steered: 'Steered into the running turn.',
   redirected: 'Redirected the turn.',
   dropped: 'Not sent. The turn was stopped first.'
+}
+
+/** The room above the oldest row while the chat reads older pages. The spinner shows in it; the room stays. */
+function OlderSpace({ loading }: { loading: boolean }) {
+  const t = useTheme()
+
+  return (
+    <View style={styles.older}>
+      <ActivityIndicator animating={loading} color={t.muted} hidesWhenStopped={false} style={!loading && styles.hidden} />
+    </View>
+  )
 }
 
 /** The sign of a running turn, under the last message: the animated mark and what the agent does now. */
@@ -896,6 +940,7 @@ const styles = StyleSheet.create({
   dock: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   fill: { flex: 1 },
   older: { paddingVertical: space.lg },
+  hidden: { opacity: 0 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   working: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm },
   statusText: { flexShrink: 1 },

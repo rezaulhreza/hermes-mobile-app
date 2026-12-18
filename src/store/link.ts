@@ -117,6 +117,11 @@ export function onGatewayEvent(handler: EventHandler): () => void {
   return () => eventHandlers.delete(handler)
 }
 
+/** Hand an event to every handler as if the host sent it. For the development driver: a stream with no host. */
+export function injectGatewayEvent(event: GatewayEvent): void {
+  eventHandlers.forEach(handler => handler(event))
+}
+
 export function onGatewayRequest(handler: RequestHandler): () => void {
   requestHandlers.add(handler)
 
