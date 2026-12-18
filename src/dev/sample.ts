@@ -151,6 +151,19 @@ export async function loadSample(): Promise<string> {
   return 'sample loaded'
 }
 
+// A real chat: a tool that printed a lot, and a long answer with a table and a long code block.
+const BIG_OUTPUT = Array.from({ length: 3000 }, (_, index) => `line ${index}: ${'x'.repeat(60)}`).join('\n')
+const LONG_ANSWER = [
+  '## Findings',
+  ...Array.from({ length: 30 }, (_, index) => `Paragraph ${index}: the **loader** calls \`fetchRow\` for each id, then [the cache](https://example.com) keeps it. ${'More words to read here. '.repeat(8)}`),
+  '| Module | Calls | Time |',
+  '|---|---:|---:|',
+  ...Array.from({ length: 20 }, (_, index) => `| m${index}.ts | ${index * 3} | ${index * 12} ms |`),
+  '```ts',
+  ...Array.from({ length: 200 }, (_, index) => `export const value${index} = await load('${index}') // keep ${index}`),
+  '```'
+].join('\n\n')
+
 const call = (id: string, name: string, args: Record<string, unknown>, content: unknown): TranscriptMessage => ({
   role: 'tool',
   name,
@@ -164,8 +177,9 @@ const call = (id: string, name: string, args: Record<string, unknown>, content: 
  * A chat with many tool calls, to see them fold into groups. With `stream`,
  * a new turn then runs a call every 0.7 s, as a live host sends them.
  */
-export async function loadToolChat(stream = false): Promise<string> {
+export async function loadToolChat(stream = false, turns = 0, heavy = false): Promise<string> {
   const ok = (output: string) => ({ output, exit_code: 0, error: null })
+  const built = performance.now()
   const files = ['src/core/transcript.ts', 'src/core/tools.ts', 'src/app/chat/[id].tsx', 'src/store/chat.ts', 'docs/CONTRIBUTING.md']
   const history: TranscriptMessage[] = [
     { role: 'user', text: 'Why do the chat tests fail on CI?' },
@@ -180,6 +194,14 @@ export async function loadToolChat(stream = false): Promise<string> {
     { role: 'user', text: 'Check the web for the release notes of Expo 57.' },
     call('w1', 'web_search', { query: 'Expo SDK 57 release notes' }, { results: 8 })
   ]
+  // A long chat, to measure the first open: turns of calls and answers in Markdown before the short chat above.
+  const older: TranscriptMessage[] = Array.from({ length: turns }, (_, turn) => [
+    { role: 'user', text: `Step ${turn + 1}: check the module and say what to change.` },
+    ...Array.from({ length: 2 + (turn % 6) }, (__, index) => call(`o${turn}.${index}`, index % 2 ? 'terminal' : 'read_file', { path: `src/m${index}.ts`, command: `npm test -- m${index}` }, ok(heavy ? BIG_OUTPUT : 'PASS'))),
+    ...(heavy ? [{ role: 'assistant', text: LONG_ANSWER }] : []),
+    { role: 'assistant', text: `## Step ${turn + 1}\n\nThe module **works**, with two notes:\n\n- The \`load\` call waits twice.\n- The cache never empties.\n\n\`\`\`ts\nexport function load(id: string) {\n  return cache.get(id) ?? fetchRow(id)\n}\n\`\`\`\n\nChange the cache first, then the call.` }
+  ]).flat()
+  history.unshift(...older)
 
   $conversations.setKey('sample-tools', {
     sessionId: 'sample-tools',
@@ -188,10 +210,12 @@ export async function loadToolChat(stream = false): Promise<string> {
     info: { model: 'sample' },
     transcript: transcriptFromHistory(history)
   })
+  const reduced = Math.round(performance.now() - built)
+
   openChat({ id: 'tools', title: 'Fix the chat tests', live: true })
 
   if (!stream) {
-    return 'tool chat loaded'
+    return `tool chat loaded: ${history.length} messages, reduced in ${reduced} ms`
   }
 
   const apply = (event: { type: string; payload?: unknown }) => {
