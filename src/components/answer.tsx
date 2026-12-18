@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native'
 
 import type { SentAttachment } from '@/core/attachments'
 import { answerFiles } from '@/core/host-files'
+import { streamChunks } from '@/core/stream-chunks'
 import type { TextPart } from '@/core/mentions'
 import { hostFilesThatExist } from '@/store/preview'
 import { space } from '@/theme/tokens'
@@ -37,6 +38,10 @@ export function Answer({ text, streaming, onOpen, mentions }: { text: string; st
     }
   }, [shown.files])
 
+  if (streaming) {
+    return <StreamingMarkdown mentions={mentions} text={text} />
+  }
+
   if (!shown.files.length || !files.length) {
     return <Markdown mentions={mentions} text={shown.text} />
   }
@@ -49,6 +54,27 @@ export function Answer({ text, streaming, onOpen, mentions }: { text: string; st
   )
 }
 
+/**
+ * A streaming answer in pieces (see `streamChunks`). A finished piece keeps its text, so its memoised
+ * Markdown is not parsed or drawn again; only the last piece changes. The gap is the one between blocks.
+ */
+function StreamingMarkdown({ text, mentions }: { text: string; mentions?: (text: string) => readonly TextPart[] }) {
+  const chunks = useMemo(() => streamChunks(text), [text])
+
+  if (chunks.length === 1) {
+    return <Markdown mentions={mentions} text={text} />
+  }
+
+  return (
+    <View style={styles.chunks}>
+      {chunks.map((chunk, index) => (
+        <Markdown key={index} mentions={mentions} text={chunk} />
+      ))}
+    </View>
+  )
+}
+
 const styles = StyleSheet.create({
-  files: { gap: space.sm }
+  files: { gap: space.sm },
+  chunks: { gap: space.md }
 })
